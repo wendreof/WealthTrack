@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: dark;
+  --background: oklch(0.16 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.21 0 0);
+  --card-foreground: oklch(0.96 0 0);
+  --primary: oklch(0.72 0.17 145);
+  --primary-foreground: oklch(0.16 0.02 145);
+  --muted: oklch(0.27 0 0);
+  --muted-foreground: oklch(0.75 0 0);
+  --border: oklch(0.34 0 0);
+  --input: oklch(0.4 0 0);
+  --ring: oklch(0.72 0.17 145);
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-lg: var(--radius);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, sans-serif;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.hint {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.error-msg {
+  display: none;
+  color: oklch(0.75 0.16 25);
+  font-size: 0.875rem;
+}
+
+input:user-invalid {
+  border-color: oklch(0.7 0.17 25);
+}
+
+input:user-invalid + .error-msg {
+  display: block;
+}
+
+input {
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,0 +1,1 @@
+-- No market rows. Do not seed fake tickers.
