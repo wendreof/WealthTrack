@@ -12,3 +12,5 @@ supabase/.temp
 dev-dist
 *.local
 .vite
+test-results
+playwright-report
