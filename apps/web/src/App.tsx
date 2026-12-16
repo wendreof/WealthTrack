@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
 import type { Session } from "@supabase/supabase-js"
 import { AuthScreen } from "@/AuthScreen"
+import { CarteiraDetailPage } from "@/CarteiraDetailPage"
+import { CarteiraPage } from "@/CarteiraPage"
 import { OperacoesPage } from "@/OperacoesPage"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
@@ -64,6 +66,7 @@ export function App() {
         </a>
         <nav aria-label="Principal" className="flex items-center gap-4">
           {navLink("/", "Início")}
+          {navLink("/carteira", "Carteira")}
           {navLink("/operacoes", "Operações")}
           <span className="hidden text-sm text-muted-foreground sm:inline">{session.user.email}</span>
           <Button
@@ -79,6 +82,10 @@ export function App() {
       </header>
       {window.location.pathname === "/operacoes" ? (
         <OperacoesPage userId={session.user.id} />
+      ) : window.location.pathname === "/carteira" ? (
+        <CarteiraPage userId={session.user.id} />
+      ) : window.location.pathname.startsWith("/carteira/") ? (
+        <CarteiraDetailPage assetId={window.location.pathname.slice("/carteira/".length)} />
       ) : (
         <main className="mx-auto w-full max-w-3xl p-4">
           <p className="text-sm text-muted-foreground">Patrimônio e carteira chegam nas próximas fases.</p>
