@@ -1,33 +1,34 @@
 # WealthTrack
 
-Fonte de produto: `intent.md`. Fase 1 só. Sem cotação, razão, CSV ou assistente.
+Product source: `intent.md`. Phase 1 only. No quotes, ledger, CSV or assistant yet.
 
-## Comandos
+## Commands
 
-Na raiz, com Corepack (`pnpm` não está no PATH global):
+At the root, with Corepack (`pnpm` is not on the global PATH):
 
 - `corepack pnpm install`
-- `corepack pnpm dev` — Vite em `apps/web`
-- `corepack pnpm test` — Vitest do domínio, cobertura de linhas 80
+- `corepack pnpm dev` — Vite in `apps/web`
+- `corepack pnpm test` — domain Vitest, line coverage threshold 80
 - `corepack pnpm typecheck`
 - `corepack pnpm lint`
 - `corepack pnpm build`
 
-Supabase local: CLI + `supabase start`. Não há `docker-compose` de API. O projeto hospedado é `uubmlbtvsqjxmapaihju`. A migration de `profiles` está no repo e só entra no banco com `supabase db push`.
+Local Supabase: CLI + `supabase start`. No API `docker-compose`. The hosted project is `uubmlbtvsqjxmapaihju`. The `profiles` migration lives in the repo and only lands in the DB with `supabase db push`.
 
-## Convenções
+## Conventions
 
-- `packages/domain` não importa React, Supabase nem `fetch`. Dinheiro futuro usa `decimal.js`. Sem `number` em cálculo.
-- A chave de cliente é a publishable (`sb_publishable_`). Vai em `apps/web/.env.local` como `VITE_SUPABASE_ANON_KEY`. Não commitar esse arquivo.
-- `service_role` e `sb_secret_` não entram em `apps/web`. O CI falha se aparecerem.
-- RLS: `auth.uid() = user_id`. Erro de auth na tela é genérico.
-- Tema escuro fixo, pt-BR. Baseline Widely available. `.mwgrc` só desliga telemetria.
-- `HANDOFF.md` fica de fora do git.
+- `packages/domain` imports no React, Supabase or `fetch`. Future money uses `decimal.js`. No `number` in calculations.
+- The client key is the publishable one (`sb_publishable_`). It goes in `apps/web/.env.local` as `VITE_SUPABASE_ANON_KEY`. Never commit that file.
+- `service_role` and `sb_secret_` never enter `apps/web`. CI fails if they appear.
+- RLS: `auth.uid() = user_id`. Auth errors on screen are generic.
+- Fixed dark theme, pt-BR UI. Baseline Widely available. `.mwgrc` only disables telemetry.
+- Docs, issues, PRs and commits in EN-US. UI text (screens, labels, messages) stays pt-BR.
+- `HANDOFF.md` stays out of git.
 
-## Arquitetura
+## Architecture
 
-O browser fala com o Supabase usando a chave publishable. A sessão fica no cliente. `profiles` nasce no signup. O service worker só pré-cacheia HTML, CSS e JS.
+The browser talks to Supabase with the publishable key. The session lives on the client. `profiles` is born at signup. The service worker only precaches HTML, CSS and JS.
 
-## Erros que se repetiram
+## Repeated mistakes
 
-Nenhum ainda.
+None yet.
