@@ -1,6 +1,6 @@
-# Arquitetura
+# Architecture
 
-Fonte: `intent.md`. Sem decisão nova.
+Source: `intent.md`. No new decisions.
 
 ```mermaid
 flowchart LR
@@ -25,19 +25,19 @@ flowchart LR
   edge --> sb
 ```
 
-- Frontend: React, TypeScript, Vite, Tailwind, shadcn/ui, Recharts. Hospedagem: Cloudflare Pages.
-- O módulo em `packages/domain` não importa Supabase, React nem `fetch`. Dinheiro e quantidade usam `decimal.js`. `number` nativo não entra em cálculo.
-- O browser fala com o Supabase usando a chave `anon`. `service_role` só existe em Edge Function e em GitHub Actions.
-- Cotações de bolsa e cripto passam pela Edge Function, que grava cache e a contagem de uso. O browser só lê o cache.
-- CDI, IPCA, Selic e PTAX o browser pede direto ao BCB e persiste no Postgres.
-- Preço atrasado é rotulado como atrasado. Sem cache e sem provedor, o formulário aceita cotação manual.
-- Posição, preço médio e patrimônio são derivados. Não há tabela de saldo.
-- O assistente mostra o pacote de fatos. Ollama em `localhost` é opcional. Sem Ollama, não há chamada de IA.
+- Frontend: React, TypeScript, Vite, Tailwind, shadcn/ui, Recharts. Hosting: Cloudflare Pages.
+- The module in `packages/domain` imports no Supabase, React or `fetch`. Money and quantity use `decimal.js`. Native `number` never enters calculation.
+- The browser talks to Supabase with the `anon` key. `service_role` exists only in an Edge Function and in GitHub Actions.
+- Stock and crypto quotes go through the Edge Function, which stores cache and usage counts. The browser reads only the cache.
+- CDI, IPCA, Selic and PTAX are requested by the browser directly from BCB and persisted in Postgres.
+- A delayed price is labeled delayed. Without cache and provider, the form accepts a manual quote.
+- Position, average price and net worth are derived. There is no balance table.
+- The assistant shows the facts package. Ollama on `localhost` is optional. Without Ollama, there is no AI call.
 
-## Fase 1 entrega
+## Phase 1 delivers
 
-`apps/web` com login, `packages/domain` com um teste de fumaça, config do Supabase CLI, migration de `profiles` com RLS, PWA que só pré-cacheia estáticos, `_headers`, CI.
+`apps/web` with login, `packages/domain` with one smoke test, Supabase CLI config, `profiles` migration with RLS, PWA that precaches only static assets, `_headers`, CI.
 
-## Fase 1 não entrega
+## Phase 1 does not deliver
 
-Ativos, razão, gráficos, Edge Functions, CSV/OFX, push, assistente, `decimal.js`.
+Assets, ledger, charts, Edge Functions, CSV/OFX, push, assistant, `decimal.js`.

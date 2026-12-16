@@ -1,42 +1,42 @@
-# Esquema Postgres
+# Postgres schema
 
-Tudo que é do usuário tem `user_id uuid references auth.users` e RLS `auth.uid() = user_id`. Mercado compartilhado é leitura para autenticados e escrita só pela Edge Function. Dinheiro é `numeric`, nunca float.
+Everything personal has `user_id uuid references auth.users` and RLS `auth.uid() = user_id`. Shared market data is read for authenticated users and written only by the Edge Function. Money is `numeric`, never float.
 
-A fase 1 migra só `profiles`. O resto fica documentado para as fases seguintes.
+Phase 1 migrates only `profiles`. The rest is documented for later phases.
 
-## profiles (fase 1)
+## profiles (phase 1)
 
-Preferências: `locale` pt-BR, `currency` BRL. Uma linha por usuário.
+Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 
-## Pessoais (fases seguintes)
+## Personal (later phases)
 
-- `accounts` — nome, instituição, moeda, tipo. No máximo 4 últimos dígitos.
-- `assets` — ticker, nome, classe (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), moeda, modo de preço (`market`, `manual`, `calculated`). Renda fixa guarda indexador, taxa e vencimento.
-- `ledger_entries` — compra, venda, dividendo, JCP, rendimento FII, bonificação, desdobramento, grupamento, taxa, ajuste. Quantidade, preço, taxas, data, `asset_id`.
-- `bank_transactions` — data, valor com sinal, descrição, categoria, `account_id`, `transfer_pair_id`, hash de importação único por usuário.
-- `categories` — receita, despesa ou transferência.
-- `other_assets` e `liabilities` — saldo e data.
-- `import_batches` — origem, contagem, erros, `created_at`.
-- `push_subscriptions` — endpoint, p256dh, auth. O endpoint não sai para outro usuário.
-- `alert_rules` — tipo, limite, horário. O domínio avalia. A Edge Function só envia.
+- `accounts` — name, institution, currency, type. At most the last 4 digits.
+- `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity.
+- `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment. Quantity, price, fees, date, `asset_id`.
+- `bank_transactions` — date, signed amount, description, category, `account_id`, `transfer_pair_id`, unique import hash per user.
+- `categories` — income, expense or transfer.
+- `other_assets` and `liabilities` — balance and date.
+- `import_batches` — source, count, errors, `created_at`.
+- `push_subscriptions` — endpoint, p256dh, auth. The endpoint never leaves to another user.
+- `alert_rules` — type, threshold, schedule. The domain evaluates. The Edge Function only sends.
 
-## Mercado (fases seguintes)
+## Market (later phases)
 
-- `quote_cache` — símbolo, instante, preço, fonte, atraso.
-- `price_history` — símbolo, dia, fechamento, fonte. Único `(symbol, day, source)`.
-- `economic_series` — código SGS, dia, valor.
-- `provider_usage` — provedor, mês, contagem.
+- `quote_cache` — symbol, instant, price, source, stale flag.
+- `price_history` — symbol, day, close, source. Unique `(symbol, day, source)`.
+- `economic_series` — SGS code, day, value.
+- `provider_usage` — provider, month, count.
 
-`assistant_facts` não é tabela. O pacote é calculado na hora.
+`assistant_facts` is not a table. The package is computed on the fly.
 
-## Índices mínimos
+## Minimum indexes
 
-`(user_id, occurred_on)` no razão e no extrato. `(user_id, asset_id)` no razão. Único do hash de importação. `(symbol, day)` no histórico.
+`(user_id, occurred_on)` on the ledger and the statement. `(user_id, asset_id)` on the ledger. Unique import hash. `(symbol, day)` on history.
 
-## Derivados
+## Derived
 
-Posição, preço médio e patrimônio não têm tabela de saldo. A UI pode memorizar o resultado em memória.
+Position, average price and net worth have no balance table. The UI may memoize the result in memory.
 
-## Apagar a conta
+## Deleting the account
 
-Cascade das tabelas do usuário. Exportação dos dados da própria pessoa. Sem analytics de terceiros.
+Cascade of the user's tables. Export of the person's own data. No third-party analytics.

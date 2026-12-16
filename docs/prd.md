@@ -1,41 +1,41 @@
 # PRD
 
-Fonte: `intent.md`. Sem decisão nova.
+Source: `intent.md`. No new decisions.
 
-## Problema
+## Problem
 
-Acompanhar patrimônio, carteira, extrato e resultado num só lugar, com custo mensal zero.
+Track net worth, portfolio, statements and results in one place, at zero monthly cost.
 
-## Resultado
+## Outcome
 
-Carteira com preço médio e Dietz, extrato importado, patrimônio consolidado, gráficos e um assistente que só fala de fatos calculados.
+Portfolio with average price and Dietz, imported statements, consolidated net worth, charts and an assistant that only states computed facts.
 
-## Quem usa
+## Who uses it
 
-Uma pessoa, no navegador e no app instalado, em pt-BR e BRL.
+One person, in the browser and the installed app, pt-BR UI and BRL.
 
-## Limites
+## Limits
 
-Serviços gratuitos sem cartão. Dados isolados por RLS. Cotações atrasadas quando a fonte atrasar. Cobertura de linhas acima de 80%.
+Free services without a card. Data isolated by RLS. Delayed quotes when the source delays. Line coverage above 80%.
 
-## Rotas
+## Routes
 
-- `/entrar` — Supabase Auth (e-mail)
-- `/` — patrimônio, investido, saldo, resultado, gráfico, classes, CDI e IPCA
-- `/carteira` e `/carteira/:id` — posição e lançamentos do ativo
-- `/operacoes` — razão com filtros
-- `/contas` e `/contas/:id` — saldos, extrato, categorias
-- `/patrimonio` — composição, evolução, passivos
-- `/importar` — CSV e OFX
-- `/assistente` — perguntas fechadas sobre fatos calculados
-- `/ajustes` — teto, sync, exportar, instalar, notificação, alertas
+- `/entrar` — Supabase Auth (email)
+- `/` — net worth, invested, balance, result, chart, classes, CDI and IPCA
+- `/carteira` and `/carteira/:id` — position and asset entries
+- `/operacoes` — ledger with filters
+- `/contas` and `/contas/:id` — balances, statements, categories
+- `/patrimonio` — composition, evolution, liabilities
+- `/importar` — CSV and OFX
+- `/assistente` — closed questions over computed facts
+- `/ajustes` — cap, sync, export, install, notifications, alerts
 
-## Fases
+## Phases
 
-1. Fundação — monorepo, tema escuro, Supabase local, Auth, RLS, PWA, docs de agente, CI, tela de login.
-2. Investimentos — razão, preço médio, carteira, dashboard. Cotação manual.
-3. Mercado — Edge Function, cache, brapi, BCB, Dietz versus CDI/IPCA.
-4. Bancos e patrimônio — CSV, OFX, categorias, transferência, passivos.
-5. Assistente e push — fatos, Ollama opcional, Web Push diário.
+1. Foundation — monorepo, dark theme, local Supabase, Auth, RLS, PWA, agent docs, CI, login screen.
+2. Investments — ledger, average price, portfolio, dashboard. Manual quotes.
+3. Market — Edge Function, cache, brapi, BCB, Dietz versus CDI/IPCA.
+4. Banks and net worth — CSV, OFX, categories, transfers, liabilities.
+5. Assistant and push — facts, optional Ollama, daily Web Push.
 
-Fora do MVP: Open Finance, tempo real, alerta de cotação ao vivo, Ibovespa automático, proventos de mercado, marcação a mercado de Tesouro, app nativo, plano pago.
+Out of MVP: Open Finance, realtime, live quote alerts, automatic Ibovespa, market income history, Treasury mark-to-market, native app, paid plans.

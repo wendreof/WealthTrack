@@ -1,32 +1,32 @@
-# Fórmulas
+# Formulas
 
-Regras do MVP. Os testes Vitest nascem na fase 2. A fase 1 não implementa nenhuma delas. Dinheiro e quantidade serão `decimal.js`. `number` nativo não entra no cálculo.
+MVP rules. The Vitest tests are born in phase 2. Phase 1 implements none of them. Money and quantity will be `decimal.js`. Native `number` never enters calculation.
 
-## Preço médio ponderado
+## Weighted average price
 
-Não é FIFO.
+Not FIFO.
 
-- Compra: aumenta quantidade e custo total.
-- Venda: baixa quantidade. Custo removido = preço médio × quantidade vendida. Lucro realizado = líquido da venda − esse custo. O preço médio das ações restantes não muda.
-- Dividendo, JCP e rendimento de FII: renda. Não mudam quantidade nem preço médio.
-- Desdobramento: quantidade sobe pelo fator, preço médio cai pelo mesmo fator.
-- Grupamento: o inverso.
-- Bonificação: quantidade sobe com custo adicional zero. Se o extrato da corretora for diferente, o usuário lança um ajuste.
+- Buy: increases quantity and total cost.
+- Sell: reduces quantity. Cost removed = average price × quantity sold. Realized profit = net of the sell − that cost. The average price of the remaining shares does not change.
+- Dividend, JCP and FII income: income. They change neither quantity nor average price.
+- Split: quantity rises by the factor, average price falls by the same factor.
+- Reverse split: the inverse.
+- Bonus: quantity rises with zero additional cost. If the brokerage statement differs, the user books an adjustment.
 
-## Patrimônio
+## Net worth
 
-Valor de mercado dos investimentos + saldos bancários + outros ativos − passivos. Valor investido não é somado de novo.
+Market value of investments + bank balances + other assets − liabilities. Invested value is never added again.
 
-Transferência entre contas próprias: par com o mesmo id, fora de receita, despesa e de soma dupla.
+Transfer between own accounts: pair with the same id, outside income, expense and double counting.
 
-## Dietz modificada
+## Modified Dietz
 
-Rentabilidade do período com aportes e resgates datados. Não apresentar essa conta como TWR.
+Period return with dated contributions and withdrawals. Never present this calculation as TWR.
 
 ## CDI
 
-Fator diário acumulado da série 12 na mesma janela: produto de `1 + taxa/100`. Se faltar dia na série, o relatório diz que a comparação está incompleta.
+Accumulated daily factor of series 12 over the same window: product of `1 + rate/100`. If a day is missing from the series, the report says the comparison is incomplete.
 
-## Renda fixa
+## Fixed income
 
-Sem cotação de mercado. Valor = principal corrigido pelo indexador contratado (CDI, IPCA ou prefixado) a partir das séries do BCB. Marcação a mercado de título público não entra no MVP.
+No market quote. Value = principal corrected by the contracted indexer (CDI, IPCA or fixed) from BCB series. Mark-to-market of government bonds is out of the MVP.
