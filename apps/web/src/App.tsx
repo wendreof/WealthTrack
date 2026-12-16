@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { Session } from "@supabase/supabase-js"
 import { AuthScreen } from "@/AuthScreen"
+import { OperacoesPage } from "@/OperacoesPage"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
 import { installUserInvalid } from "@/user-invalid"
@@ -46,19 +47,43 @@ export function App() {
   if (!ready) return <main className="p-6 text-sm">Carregando…</main>
   if (!session) return <AuthScreen />
 
+  const navLink = (href: string, label: string) => (
+    <a
+      href={href}
+      className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+    >
+      {label}
+    </a>
+  )
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-6">
-      <h1 className="text-2xl font-semibold">WealthTrack</h1>
-      <p className="text-sm text-muted-foreground">{session.user.email}</p>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => {
-          void supabase?.auth.signOut()
-        }}
-      >
-        Sair
-      </Button>
-    </main>
+    <>
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 p-4 pb-0">
+        <a href="/" className="text-lg font-semibold">
+          WealthTrack
+        </a>
+        <nav aria-label="Principal" className="flex items-center gap-4">
+          {navLink("/", "Início")}
+          {navLink("/operacoes", "Operações")}
+          <span className="hidden text-sm text-muted-foreground sm:inline">{session.user.email}</span>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void supabase?.auth.signOut()
+            }}
+          >
+            Sair
+          </Button>
+        </nav>
+      </header>
+      {window.location.pathname === "/operacoes" ? (
+        <OperacoesPage userId={session.user.id} />
+      ) : (
+        <main className="mx-auto w-full max-w-3xl p-4">
+          <p className="text-sm text-muted-foreground">Patrimônio e carteira chegam nas próximas fases.</p>
+        </main>
+      )}
+    </>
   )
 }
