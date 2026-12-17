@@ -25,7 +25,7 @@ test.describe("unauthenticated access", () => {
   })
 })
 
-// Authenticated flows run only when test credentials are provided
+// Authenticated flow runs only when test credentials are provided
 // (locally via env, in CI via repository secrets). The publishable key
 // is public; credentials never live in the repo.
 const email = process.env.E2E_USER_EMAIL
@@ -34,12 +34,56 @@ const password = process.env.E2E_USER_PASSWORD
 test.describe("authenticated", () => {
   test.skip(!email || !password, "E2E_USER_EMAIL/E2E_USER_PASSWORD not set")
 
-  test("signs in and sees navigation", async ({ page }) => {
+  test("signs in, creates asset and buy, sees the position", async ({ page }, testInfo) => {
+    const ticker = `E2E${Date.now().toString().slice(-6)}`
+
     await page.goto("/entrar")
     await page.getByLabel(/e-mail/i).first().fill(email!)
     await page.getByLabel(/senha/i).first().fill(password!)
     await page.getByRole("button", { name: "Entrar", exact: true }).click()
+
     await expect(page.getByRole("link", { name: "Carteira" })).toBeVisible()
     await expect(page.getByRole("link", { name: "Operações" })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath("01-signed-in.png") })
+
+    // Create an asset on /carteira.
+    await page.goto("/carteira")
+    const assetForm = page.locator('form[aria-labelledby="novo-ativo-title"]')
+    await assetForm.locator("#ticker").fill(ticker)
+    await assetForm.locator("#name").fill(`E2E test ${ticker}`)
+    await assetForm.getByRole("button", { name: "Cadastrar ativo" }).click()
+    await expect(page.getByRole("link", { name: ticker })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath("02-asset-created.png") })
+
+    // Capture the new asset id from its detail link, then record a buy.
+    const href = await page.getByRole("link", { name: ticker }).getAttribute("href")
+    const assetId = href?.replace("/carteira/", "") ?? ""
+    expect(assetId).toBeTruthy()
+
+    await page.goto("/operacoes")
+    const entryForm = page.locator('form[aria-labelledby="novo-title"]')
+    await expect(entryForm.locator("#assetId option", { hasText: ticker })).toBeAttached()
+    await entryForm.locator("#assetId").selectOption(assetId)
+    await entryForm.locator("#occurredOn").fill(new Date().toISOString().slice(0, 10))
+    await entryForm.locator("#quantity").fill("10")
+    await entryForm.locator("#unitPrice").fill("25.50")
+    await entryForm.getByRole("button", { name: "Salvar operação" }).click()
+    await expect(page.locator("table tbody tr", { hasText: ticker })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath("03-buy-recorded.png") })
+
+    // Portfolio shows the position; detail shows the same numbers.
+    await page.goto("/carteira")
+    const row = page.locator("tr", { hasText: ticker })
+    await expect(row).toBeVisible()
+    await expect(row).toContainText("R$ 25,50")
+    await page.getByRole("link", { name: ticker }).click()
+    await expect(page.getByText("Posição")).toBeVisible()
+    await expect(page.locator("text=R$ 25,50")).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath("04-asset-detail.png") })
+
+    // Cleanup: delete the asset (cascades its entries).
+    page.on("dialog", (dialog) => void dialog.accept())
+    await page.getByRole("button", { name: "Excluir ativo" }).click()
+    await expect(page).toHaveURL(/\/carteira$/)
   })
 })
