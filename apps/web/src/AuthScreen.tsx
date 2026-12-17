@@ -85,6 +85,7 @@ export function AuthScreen() {
     const { error } = await supabase.auth.signUp({
       email: String(data.get("email")),
       password: String(data.get("password")),
+      options: { emailRedirectTo: window.location.origin },
     })
     setPending(null)
     setMessage(error ? genericError : "Conta criada. Entre se o e-mail já estiver confirmado.")
