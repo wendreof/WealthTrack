@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react"
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
+import { genericError, loadCarteiraData, type CarteiraData } from "@/lib/carteira-data"
+import { computeDashboard, type DashboardData } from "@/lib/portfolio-view"
+
+const CHART_COLORS = ["#22c55e", "#16a34a", "#15803d", "#4ade80", "#86efac", "#14532d", "#a3e635"]
+
+function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-2xl font-semibold">{value}</p>
+        {hint ? <p className="hint mt-1">{hint}</p> : null}
+      </CardContent>
+    </Card>
+  )
+}
+
+export function DashboardPage() {
+  const [data, setData] = useState<DashboardData | null>(null)
+  const [message, setMessage] = useState("")
+
+  useEffect(() => {
+    void (async () => {
+      const loaded: CarteiraData | null = await loadCarteiraData()
+      if (!loaded) {
+        setMessage(genericError)
+        return
+      }
+      setData(computeDashboard(loaded.assets, loaded.entries))
+    })()
+  }, [])
+
+  if (message) {
+    return (
+      <main className="mx-auto w-full max-w-4xl p-4">
+        <p role="alert" className="text-sm">
+          {message}
+        </p>
+      </main>
+    )
+  }
+
+  if (!data) {
+    return (
+      <main className="mx-auto w-full max-w-4xl p-4">
+        <p className="text-sm text-muted-foreground">Carregando…</p>
+      </main>
+    )
+  }
+
+  if (!data.hasEntries) {
+    return (
+      <main className="mx-auto w-full max-w-4xl p-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Nenhum lançamento ainda</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            <p className="text-muted-foreground">
+              O painel mostra patrimônio, investido e resultado a partir dos seus lançamentos.
+            </p>
+            <p>
+              Comece cadastrando um ativo em <a href="/carteira" className="underline underline-offset-4">Carteira</a>{" "}
+              e lançando a primeira compra em <a href="/operacoes" className="underline underline-offset-4">Operações</a>.
+            </p>
+          </CardContent>
+        </Card>
+      </main>
+    )
+  }
+
+  const totalClass = data.byClass.reduce((sum, c) => sum + c.value, 0)
+
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
+      <h1 className="text-2xl font-semibold">Painel</h1>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatCard
+          label="Patrimônio"
+          value={formatBRL(data.patrimony.toString())}
+          hint={
+            data.unpricedCount > 0
+              ? `Investimentos; ${data.unpricedCount} sem cotação entram pelo custo. Saldos bancários na fase 4.`
+              : "Investimentos. Saldos bancários na fase 4."
+          }
+        />
+        <StatCard label="Investido" value={formatBRL(data.invested.toString())} hint="Custo total das posições." />
+        <StatCard
+          label="Resultado no mês"
+          value={formatBRL(data.month.net.toString())}
+          hint="Realizado + renda − taxas do mês."
+        />
+        <StatCard
+          label="Resultado no ano"
+          value={formatBRL(data.year.net.toString())}
+          hint="Realizado + renda − taxas do ano."
+        />
+        <StatCard
+          label="Resultado acumulado"
+          value={formatBRL(data.allTime.net.toString())}
+          hint="Realizado + renda − taxas, desde o início."
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle id="composicao-title">Composição por classe</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <figure>
+            <div className="h-64 w-full" role="img" aria-labelledby="composicao-title">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={data.byClass}
+                    dataKey="value"
+                    nameKey="label"
+                    innerRadius="55%"
+                    outerRadius="85%"
+                    paddingAngle={2}
+                  >
+                    {data.byClass.map((entry, i) => (
+                      <Cell key={entry.label} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value) => formatBRL(String(value))}
+                    labelFormatter={(label) =>
+                      ASSET_CLASS_LABELS[label as keyof typeof ASSET_CLASS_LABELS] ?? label
+                    }
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <figcaption className="visually-hidden">
+              Gráfico de pizza da composição da carteira por classe de ativo. Os valores estão na lista
+              ao lado do gráfico.
+            </figcaption>
+          </figure>
+          <ul className="mt-3 grid gap-1 text-sm">
+            {data.byClass.map((c, i) => (
+              <li key={c.label} className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-3 w-3 rounded-sm"
+                    style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
+                  />
+                  {ASSET_CLASS_LABELS[c.label as keyof typeof ASSET_CLASS_LABELS] ?? c.label}
+                </span>
+                <span>
+                  {formatBRL(c.text)} (
+                  {totalClass > 0 ? ((c.value / totalClass) * 100).toFixed(1).replace(".", ",") : "0,0"}%)
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="hint mt-2">
+            Valor de mercado quando há cotação manual; sem cotação, pelo custo investido.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
