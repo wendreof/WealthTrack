@@ -1,15 +1,15 @@
 # Review
 
-Três passagens, nesta ordem. Achado Important quebra comportamento, vaza dado ou fura `intent.md`. No máximo cinco nits. A pessoa revisa cálculo financeiro, autenticação, RLS e segredos. O merge pede essa aprovação.
+Three passes, in this order. An Important finding breaks behavior, leaks data or violates `intent.md`. At most five nits. A human reviews financial calculation, authentication, RLS and secrets. Merging requires that approval.
 
 ## Bugs
 
-O fluxo da fase faz o que a tela promete. Erro de auth é genérico. O service worker não guarda resposta do Supabase.
+The phase flow does what the screen promises. Auth errors are generic. The service worker does not store Supabase responses.
 
-## Segurança
+## Security
 
-RLS em tabela pessoal. `service_role` e `sb_secret_` fora de `apps/web`. A chave publishable pode ir no frontend. CSP, HSTS, `nosniff`, Referrer-Policy e `frame-ancestors 'none'` em `apps/web/public/_headers`.
+RLS on personal tables. `service_role` and `sb_secret_` outside `apps/web`. The publishable key may ship in the frontend. CSP, HSTS, `nosniff`, Referrer-Policy and `frame-ancestors 'none'` in `apps/web/public/_headers`.
 
 ## Spec
 
-O diff cabe na fase em curso e em `intent.md`. Fase 1 não inclui investimentos, mercado, bancos nem assistente.
+The diff fits the current phase and `intent.md`. Phase 1 excludes investments, market data, banking and the assistant.

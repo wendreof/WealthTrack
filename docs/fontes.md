@@ -1,29 +1,29 @@
-# Fontes de dados
+# Data sources
 
-Nenhuma destas fontes é chamada na fase 1.
+None of these sources is called in phase 1.
 
-## Bolsa
+## Stocks
 
-brapi plano Gratuito, só pela Edge Function. No máximo uma vez por símbolo a cada 12 horas ao abrir a carteira. O job diário só completa símbolos vencidos e para no teto (900 no mês). Histórico além de 3 meses entra por CSV. Atraso de cerca de 30 minutos, rotulado na UI.
+brapi Free plan, Edge Function only. At most once per symbol every 12 hours when opening the portfolio. The daily job only completes stale symbols and stops at the cap (900/month). History beyond 3 months comes in by CSV. About 30 minutes delayed, labeled in the UI.
 
-## Séries econômicas
+## Economic series
 
-Banco Central SGS, direto do browser (CORS liberado), persistido em `economic_series`. CDI 12, IPCA 433, Selic meta 432, PTAX 1.
+Central Bank SGS, straight from the browser (CORS open), persisted in `economic_series`. CDI 12, IPCA 433, Selic target 432, PTAX 1.
 
-Ibovespa não tem JSON oficial gratuito equivalente. O MVP compara com CDI e IPCA. Ibovespa entra por CSV e a UI não chama isso de tempo real.
+Ibovespa has no equivalent free official JSON. The MVP compares against CDI and IPCA. Ibovespa enters by CSV and the UI never calls it realtime.
 
-## Cripto
+## Crypto
 
-CoinGecko público, com cache na Edge Function. Sem cache, preço manual.
+Public CoinGecko, cached in the Edge Function. Without cache, manual price.
 
-## Proventos
+## Income
 
-O razão do usuário. O plano grátis escolhido não traz histórico de proventos da bolsa.
+The user's ledger. The chosen free plan carries no stock income history.
 
-## Extrato
+## Statements
 
-CSV e OFX no browser. Parser local. Sem credencial bancária. Open Finance fica de fora.
+CSV and OFX in the browser. Local parser. No bank credentials. Open Finance stays out.
 
 ## Manual
 
-Sem cache e sem provedor, o formulário aceita cotação manual. Renda fixa não tem cotação de mercado: o valor é o principal corrigido pelo indexador contratado.
+Without cache and provider, the form accepts a manual quote. Fixed income has no market quote: the value is the principal corrected by the contracted indexer.

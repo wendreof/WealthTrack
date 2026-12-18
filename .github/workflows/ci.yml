@@ -7,11 +7,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda
@@ -28,6 +32,61 @@ jobs:
       - name: Reject server secrets in the web app
         run: if grep -RInE "service_role|sb_secret_" apps/web --exclude-dir=node_modules; then exit 1; fi
       - run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Playwright smoke tests
+        run: pnpm --filter web exec playwright test
+        env:
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+      - name: Upload Playwright evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: playwright-evidence
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Publish evidence branch
+        if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: evidence-work
+          fetch-depth: 0
+      - name: Push evidence snapshot
+        if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          cd evidence-work
+          git checkout --orphan evidence
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p "$RUN_ID"
+          cp -r ../apps/web/test-results/. "$RUN_ID/" 2>/dev/null || true
+          cp -r ../apps/web/playwright-report "$RUN_ID/" 2>/dev/null || true
+          git add .
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -m "Playwright evidence run $RUN_ID" --allow-empty
+          git push -f origin evidence
+      - name: Attach evidence to PR
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          IMAGES=""
+          for f in apps/web/test-results/*/*.png; do
+            [ -f "$f" ] || continue
+            rel="${f#apps/web/test-results/}"
+            IMAGES="${IMAGES}
+          ![${rel}](https://github.com/${REPO}/raw/evidence/${RUN_ID}/${rel})"
+          done
+          gh pr comment ${{ github.event.pull_request.number }} --repo "$REPO" --body "## Playwright evidence
+          Run: ${SERVER_URL}/${REPO}/actions/runs/${RUN_ID} (artifact: playwright-evidence; branch: evidence/${RUN_ID})
+          ${IMAGES}"
       - uses: codecov/codecov-action@18283e04ce6e62d37312384ff67231eb8fd56d24
         continue-on-error: true
         with:

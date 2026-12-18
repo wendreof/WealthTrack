@@ -1,7 +1,7 @@
 # Agents
 
-Leia [CLAUDE.md](CLAUDE.md) antes de editar.
+Read [CLAUDE.md](CLAUDE.md) before editing.
 
-Plataforma web: Baseline Widely available, sem polyfill. Recurso mais novo só com o fallback curto do Modern Web Guidance ou com detecção. Push e instalação da PWA são detectados. Sem suporte, o alerta fica dentro do app. Antes de HTML, CSS ou JS de tela, rode `npx modern-web-guidance@latest search` e `retrieve`.
+Web platform: Baseline Widely available, no polyfill. Newer features only with the Modern Web Guidance short fallback or feature detection. Push and PWA installation are detected. Without support, the alert stays in-app. Before any HTML, CSS or screen JS, run `npx modern-web-guidance@latest search` and `retrieve`.
 
-`.mwgrc` só contém `"telemetry": false`.
+`.mwgrc` contains only `"telemetry": false`.
