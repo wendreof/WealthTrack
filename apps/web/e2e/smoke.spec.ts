@@ -82,6 +82,12 @@ test.describe("authenticated", () => {
       await expect(page.getByText("Posição")).toBeVisible()
       await expect(page.locator("text=R$ 25,50")).toBeVisible()
       await page.screenshot({ path: testInfo.outputPath("04-asset-detail.png") })
+
+      // Dashboard aggregates the position.
+      await page.goto("/")
+      await expect(page.getByText("Patrimônio", { exact: true })).toBeVisible()
+      await expect(page.getByText("Composição por classe")).toBeVisible()
+      await page.screenshot({ path: testInfo.outputPath("05-dashboard.png") })
     } finally {
       // Best-effort cleanup: delete the created asset (cascades its entries).
       if (createdAssetId) {

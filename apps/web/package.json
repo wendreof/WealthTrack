@@ -19,6 +19,7 @@
     "decimal.js": "^10.6.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "recharts": "^3.11.3",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },

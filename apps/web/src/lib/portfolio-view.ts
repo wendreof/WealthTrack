@@ -104,3 +104,89 @@ export function computeCarteira(assets: AssetRow[], entries: EntryRow[]): Cartei
 export function assetLabel(asset: AssetRow): string {
   return asset.ticker ?? asset.name
 }
+
+export interface PeriodTotals {
+  realized: Decimal
+  income: Decimal
+  fees: Decimal
+  /** realized + income − fees inside the window. */
+  net: Decimal
+}
+
+function dayBefore(isoDate: string): string {
+  const d = new Date(`${isoDate}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Realized profit, income and fees inside [from, to] (inclusive, by occurredOn),
+ * computed as the difference of two cumulative computePortfolio runs.
+ * Unrealized variation is excluded: manual prices only exist "now".
+ */
+export function periodTotals(entries: EntryRow[], from?: string, to?: string): PeriodTotals {
+  const upto = (cutoff?: string) =>
+    computePortfolio(
+      entries.filter((e) => !cutoff || e.occurred_on <= cutoff).map(toDomainInput),
+    )
+  const end = upto(to)
+  const before = from ? upto(dayBefore(from)) : null
+  const zero = new Decimal(0)
+  const realized = end.realizedProfit.minus(before?.realizedProfit ?? zero)
+  const income = end.totalIncome.minus(before?.totalIncome ?? zero)
+  const fees = end.totalFees.minus(before?.totalFees ?? zero)
+  return { realized, income, fees, net: realized.plus(income).minus(fees) }
+}
+
+export interface DashboardData {
+  hasEntries: boolean
+  invested: Decimal
+  patrimony: Decimal
+  unpricedCount: number
+  month: PeriodTotals
+  year: PeriodTotals
+  allTime: PeriodTotals
+  byClass: { label: string; value: number; text: string }[]
+}
+
+export function computeDashboard(
+  assets: AssetRow[],
+  entries: EntryRow[],
+  now: Date = new Date(),
+): DashboardData {
+  const rows = computeCarteira(assets, entries)
+  const yyyy = now.getFullYear()
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const monthStart = `${yyyy}-${mm}-01`
+  const yearStart = `${yyyy}-01-01`
+
+  let invested = new Decimal(0)
+  let patrimony = new Decimal(0)
+  let unpricedCount = 0
+  const byClassMap = new Map<string, Decimal>()
+  for (const r of rows) {
+    invested = invested.plus(r.totalCost)
+    const basis = r.marketValue ?? r.totalCost
+    patrimony = patrimony.plus(basis)
+    if (!r.quantity.isZero() && r.marketValue === null) unpricedCount += 1
+    if (basis.greaterThan(0)) {
+      const label = r.asset.asset_class
+      byClassMap.set(label, (byClassMap.get(label) ?? new Decimal(0)).plus(basis))
+    }
+  }
+
+  const byClass = [...byClassMap.entries()]
+    .map(([label, value]) => ({ label, value: value.toNumber(), text: value.toString() }))
+    .sort((a, b) => b.value - a.value)
+
+  return {
+    hasEntries: entries.length > 0,
+    invested,
+    patrimony,
+    unpricedCount,
+    month: periodTotals(entries, monthStart),
+    year: periodTotals(entries, yearStart),
+    allTime: periodTotals(entries),
+    byClass,
+  }
+}

@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js"
 import { AuthScreen } from "@/AuthScreen"
 import { CarteiraDetailPage } from "@/CarteiraDetailPage"
 import { CarteiraPage } from "@/CarteiraPage"
+import { DashboardPage } from "@/DashboardPage"
 import { OperacoesPage } from "@/OperacoesPage"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
@@ -87,9 +88,7 @@ export function App() {
       ) : window.location.pathname.startsWith("/carteira/") ? (
         <CarteiraDetailPage assetId={window.location.pathname.slice("/carteira/".length)} />
       ) : (
-        <main className="mx-auto w-full max-w-3xl p-4">
-          <p className="text-sm text-muted-foreground">Patrimônio e carteira chegam nas próximas fases.</p>
-        </main>
+        <DashboardPage />
       )}
     </>
   )
