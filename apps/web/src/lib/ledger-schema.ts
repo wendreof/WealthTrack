@@ -39,6 +39,16 @@ const signedDecimal = z
   .trim()
   .regex(/^-?\d+(\.\d+)?$/, "Use um número válido, por exemplo 10.50.")
 
+const optionalUnsigned = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? "0" : v),
+  unsignedDecimal,
+)
+
+const optionalSigned = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? "0" : v),
+  signedDecimal,
+)
+
 const isPositive = (v: string) => new Decimal(v).greaterThan(0)
 
 export const entryFormSchema = z
@@ -51,9 +61,9 @@ export const entryFormSchema = z
       .refine((v) => v <= new Date().toISOString().slice(0, 10), "A data não pode ser futura."),
     quantity: unsignedDecimal.default("0"),
     unitPrice: unsignedDecimal.default("0"),
-    factor: unsignedDecimal.default("0"),
-    fees: unsignedDecimal.default("0"),
-    netAmount: signedDecimal.default("0"),
+    factor: optionalUnsigned,
+    fees: optionalUnsigned,
+    netAmount: optionalSigned,
   })
   .superRefine((values, ctx) => {
     const needPositive = (field: "quantity" | "unitPrice" | "factor", message: string) => {
