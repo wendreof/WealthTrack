@@ -43,7 +43,7 @@ Each block has the six checks: free plan, limits, card, overage, allowed use, wh
 ## brapi
 
 - Free plan: Free.
-- Limits: 1,000 requests/month, 1 ticker per call, about 30 minutes delayed, daily history up to 3 months. The app's internal cap is 900.
+- Limits: 1,000 requests/month (renews on the billing-cycle date, not the 1st), 1 ticker per call, **1 simultaneous request**, data refreshed every 30 minutes, daily history up to 3 months. Free key required for almost all tickers (Authorization header). The app's internal cap is 900.
 - Card: no.
 - Overage: the call is refused at the cap. No quota purchase.
 - Allowed use: delayed stock quotes. Dividends, FX, crypto and macro are not on this plan.
@@ -52,7 +52,7 @@ Each block has the six checks: free plan, limits, card, overage, allowed use, wh
 ## Central Bank SGS
 
 - Free plan: public API.
-- Limits: no key. Series CDI 12, IPCA 433, Selic target 432, PTAX 1. Dates `DD/MM/YYYY`, values as strings.
+- Limits: no key. Series CDI 12, IPCA 433, Selic target 432, PTAX 1. Dates `DD/MM/YYYY`, values as strings. Daily queries require a start date and are capped at 10-year windows. Platform migration Dec 2026 (OData API announced; legacy JSON endpoint status to confirm in the Phase 3 tracer).
 - Card: no.
 - Overage: no paid plan exists in this design.
 - Allowed use: economic series, persisted locally so the series is not re-requested.
@@ -60,8 +60,8 @@ Each block has the six checks: free plan, limits, card, overage, allowed use, wh
 
 ## CoinGecko
 
-- Free plan: public.
-- Limits: crypto, no key, per-minute limit. Cache mandatory.
+- Free plan: Demo (free account/key; attribution required).
+- Limits: 100 calls/min, 10k credits/month. The keyless API (~5/min per shared IP) is not production-suitable per CoinGecko. Cache mandatory; key lives only in the Edge Function secret.
 - Card: no.
 - Overage: never charged. Without cache, manual price.
 - Allowed use: crypto price, with cache.

@@ -94,11 +94,31 @@ const deleteB = await rest(tokenB, "DELETE", `accounts?id=eq.${accountId}`)
 const readA = await rest(tokenA, "GET", `accounts?id=eq.${accountId}&select=id,name`)
 await rest(tokenA, "DELETE", `accounts?id=eq.${accountId}`)
 
+// Market tables (Phase 3): readable by authenticated, writable only by the
+// Edge Function service role — a user JWT must be refused on inserts.
+const marketInsert = await rest(tokenA, "POST", "quote_cache", {
+  symbol: "RLSCHECK",
+  source: "brapi",
+  price: "12.34",
+  fetched_at: new Date().toISOString(),
+})
+const seriesInsert = await rest(tokenA, "POST", "economic_series", {
+  code: 999999,
+  day: "2026-01-01",
+  value: "1.0",
+})
+const marketRead = await rest(tokenA, "GET", "quote_cache?select=symbol&limit=1")
+const seriesRead = await rest(tokenA, "GET", "economic_series?select=code&limit=1")
+
 const checks = [
   ["B cannot read A's row", readB.rows.length === 0],
   ["B cannot update A's row", updateB.rows.length === 0],
   ["B cannot delete A's row", deleteB.rows.length === 0],
   ["A still reads own row after B's attempts", readA.rows.length === 1 && readA.rows[0].name === "RLS check (delete me)"],
+  ["authenticated cannot insert quote_cache (function-only writes)", [401, 403].includes(marketInsert.status)],
+  ["authenticated cannot insert economic_series", [401, 403].includes(seriesInsert.status)],
+  ["authenticated can read quote_cache", marketRead.status === 200],
+  ["authenticated can read economic_series", seriesRead.status === 200],
 ]
 let failed = false
 for (const [name, ok] of checks) {
