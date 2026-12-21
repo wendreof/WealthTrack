@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest"
+import {
+  computeDashboard,
+  periodTotals,
+  type AssetRow,
+  type EntryRow,
+} from "./portfolio-view"
+
+function asset(overrides: Partial<AssetRow>): AssetRow {
+  return {
+    id: "a1",
+    ticker: "PETR4",
+    name: "Petrobras",
+    asset_class: "stock_br",
+    currency: "BRL",
+    price_mode: "manual",
+    manual_price: "40.00",
+    indexer: null,
+    rate: null,
+    maturity: null,
+    ...overrides,
+  }
+}
+
+function entry(overrides: Partial<EntryRow>): EntryRow {
+  return {
+    id: "e1",
+    asset_id: "a1",
+    entry_type: "buy",
+    quantity: "0",
+    unit_price: "0",
+    fees: "0",
+    factor: null,
+    net_amount: "0",
+    occurred_on: "2026-01-10",
+    transfer_pair_id: null,
+    ...overrides,
+  }
+}
+
+// Buy 10 @ 30 + 5 fee (cost 305, avg 30.50); sell 4 @ 35 - 2 fee on Jun 1
+// (proceeds 138, cost removed 122, realized 16, remaining cost 183);
+// dividend 20 in Feb; standalone fee 10 in Jun; unpriced buy 5 @ 100 in Mar.
+const entries: EntryRow[] = [
+  entry({ id: "buy1", quantity: "10", unit_price: "30.00", fees: "5.00" }),
+  entry({
+    id: "div1",
+    entry_type: "dividend",
+    net_amount: "20.00",
+    occurred_on: "2026-02-05",
+  }),
+  entry({
+    id: "buy2",
+    asset_id: "a2",
+    quantity: "5",
+    unit_price: "100.00",
+    occurred_on: "2026-03-01",
+  }),
+  entry({
+    id: "sell1",
+    entry_type: "sell",
+    quantity: "4",
+    unit_price: "35.00",
+    fees: "2.00",
+    occurred_on: "2026-06-01",
+  }),
+  entry({
+    id: "fee1",
+    entry_type: "fee",
+    net_amount: "10.00",
+    occurred_on: "2026-06-10",
+  }),
+]
+
+const assets: AssetRow[] = [
+  asset({}),
+  asset({
+    id: "a2",
+    ticker: "IVVB11",
+    name: "iShares S&P 500",
+    asset_class: "etf",
+    manual_price: null,
+  }),
+]
+
+describe("periodTotals", () => {
+  it("computes the month window inclusive of its first day, with no fee double-count", () => {
+    const month = periodTotals(entries, "2026-06-01")
+    expect(month.realized.toString()).toBe("16")
+    expect(month.income.toString()).toBe("0")
+    // Only the standalone fee entry; buy/sell fees already sit in cost/proceeds.
+    expect(month.fees.toString()).toBe("10")
+    expect(month.net.toString()).toBe("6")
+  })
+
+  it("computes a closed window", () => {
+    const feb = periodTotals(entries, "2026-02-01", "2026-02-28")
+    expect(feb.realized.toString()).toBe("0")
+    expect(feb.income.toString()).toBe("20")
+    expect(feb.fees.toString()).toBe("0")
+    expect(feb.net.toString()).toBe("20")
+  })
+
+  it("computes all time when no window is given", () => {
+    const all = periodTotals(entries)
+    expect(all.realized.toString()).toBe("16")
+    expect(all.income.toString()).toBe("20")
+    expect(all.fees.toString()).toBe("10")
+    expect(all.net.toString()).toBe("26")
+  })
+
+  it("returns zeros for no entries", () => {
+    const empty = periodTotals([], "2026-06-01")
+    expect(empty.net.toString()).toBe("0")
+    expect(empty.realized.toString()).toBe("0")
+  })
+})
+
+describe("computeDashboard", () => {
+  const dashboard = computeDashboard(assets, entries, new Date(2026, 5, 15))
+
+  it("flags entries and sums invested from remaining cost", () => {
+    expect(dashboard.hasEntries).toBe(true)
+    // 183 (PETR4 after sale) + 500 (IVVB11)
+    expect(dashboard.invested.toString()).toBe("683")
+  })
+
+  it("values priced assets at market and unpriced ones at cost, flagged", () => {
+    // 6 x 40.00 market + 500 cost fallback
+    expect(dashboard.patrimony.toString()).toBe("740")
+    expect(dashboard.unpricedCount).toBe(1)
+  })
+
+  it("groups composition by class from the same basis, descending", () => {
+    expect(dashboard.byClass).toEqual([
+      { label: "etf", value: 500, text: "500" },
+      { label: "stock_br", value: 240, text: "240" },
+    ])
+  })
+
+  it("derives month, year and all-time results for the injected now", () => {
+    expect(dashboard.month.net.toString()).toBe("6")
+    expect(dashboard.year.net.toString()).toBe("26")
+    expect(dashboard.allTime.net.toString()).toBe("26")
+  })
+
+  it("reports the empty state with no entries", () => {
+    const empty = computeDashboard([], [], new Date(2026, 5, 15))
+    expect(empty.hasEntries).toBe(false)
+    expect(empty.invested.toString()).toBe("0")
+    expect(empty.patrimony.toString()).toBe("0")
+    expect(empty.byClass).toEqual([])
+  })
+})
