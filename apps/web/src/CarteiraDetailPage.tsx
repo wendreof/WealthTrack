@@ -8,6 +8,7 @@ import { genericError, loadCarteiraData } from "@/lib/carteira-data"
 import { ASSET_CLASS_LABELS, formatBRL, formatQty } from "@/lib/asset-schema"
 import { ENTRY_TYPE_LABELS, type EntryTypeForm } from "@/lib/ledger-schema"
 import { assetLabel, computeCarteira, type CarteiraRow } from "@/lib/portfolio-view"
+import { isQuoteStale } from "@/lib/quotes-core"
 import { supabase } from "@/lib/supabase"
 
 export function CarteiraDetailPage({ assetId }: { assetId: string }) {
@@ -35,7 +36,7 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
     setEntries(
       [...assetEntries].sort((a, b) => (a.occurred_on > b.occurred_on ? -1 : 1)),
     )
-    const [computed] = computeCarteira([asset], assetEntries)
+    const [computed] = computeCarteira([asset], assetEntries, data.quotes)
     setRow(computed ?? null)
   }, [assetId])
 
@@ -139,6 +140,18 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
           <p>
             <span className="text-muted-foreground">Cotação manual:</span> {formatBRL(asset.manual_price)}
           </p>
+          {row.quote ? (
+            <p>
+              <span className="text-muted-foreground">Cotação de mercado:</span> {formatBRL(row.quote.price)}
+              {isQuoteStale(row.quote.fetchedAt, Date.now()) ? " (defasada)" : ""} ·{" "}
+              {new Date(row.quote.fetchedAt).toLocaleString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
+          ) : null}
           <p>
             <span className="text-muted-foreground">Valor de mercado:</span> {formatBRL(row.marketValue?.toString())}
           </p>
@@ -184,7 +197,7 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
               {saving ? "Salvando…" : "Salvar cotação"}
             </Button>
           </form>
-          <p className="hint mt-2">Usada para valor de mercado até a fase 3 (cotação de mercado).</p>
+          <p className="hint mt-2">Usada no modo manual; ativos em modo de mercado usam a cotação em cache (brapi, defasagem de 12h).</p>
         </CardContent>
       </Card>
 

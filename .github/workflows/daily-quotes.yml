@@ -1,0 +1,31 @@
+name: daily-quotes
+
+# Phase 3 (#20): once per weekday evening (America/Sao_Paulo), ask the
+# quotes-daily Edge Function to refresh stale market symbols with whatever
+# of the shared 900/month brapi budget remains. The function skips
+# weekends itself; the schedule stays Mon-Fri to save runner minutes.
+on:
+  schedule:
+    - cron: "0 21 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Warn when the Supabase secret is not configured
+        if: ${{ secrets.SUPABASE_SECRET_KEY == '' }}
+        run: echo "::warning::SUPABASE_SECRET_KEY secret not set; skipping daily quote refresh. Add the project secret key (sb_secret_... or legacy service_role) as a repository secret."
+      - name: Refresh stale quotes
+        if: ${{ secrets.SUPABASE_SECRET_KEY != '' }}
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          curl -fsS -X POST "https://uubmlbtvsqjxmapaihju.supabase.co/functions/v1/quotes-daily" \
+            -H "apikey: ${SUPABASE_SECRET_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo

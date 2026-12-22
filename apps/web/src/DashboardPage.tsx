@@ -92,7 +92,7 @@ export function DashboardPage() {
         setMessage(genericError)
         return
       }
-      setData(computeDashboard(loaded.assets, loaded.entries))
+      setData(computeDashboard(loaded.assets, loaded.entries, new Date(), loaded.quotes))
       if (loaded.entries.length > 0) {
         try {
           setPerf(await loadPerformance(loaded))
@@ -143,6 +143,15 @@ export function DashboardPage() {
   }
 
   const totalClass = data.byClass.reduce((sum, c) => sum + c.value, 0)
+  const patrimonyHint = [
+    data.unpricedCount > 0
+      ? `Investimentos; ${data.unpricedCount} sem cotação entram pelo custo.`
+      : "Investimentos.",
+    data.staleCount > 0 ? `${data.staleCount} com cotação defasada.` : "",
+    "Saldos bancários na fase 4.",
+  ]
+    .filter(Boolean)
+    .join(" ")
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
@@ -152,11 +161,7 @@ export function DashboardPage() {
         <StatCard
           label="Patrimônio"
           value={formatBRL(data.patrimony.toString())}
-          hint={
-            data.unpricedCount > 0
-              ? `Investimentos; ${data.unpricedCount} sem cotação entram pelo custo. Saldos bancários na fase 4.`
-              : "Investimentos. Saldos bancários na fase 4."
-          }
+          hint={patrimonyHint}
         />
         <StatCard label="Investido" value={formatBRL(data.invested.toString())} hint="Custo total das posições." />
         <StatCard

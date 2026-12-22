@@ -1,4 +1,6 @@
 import type { AccountRow, AssetRow, EntryRow } from "@/lib/portfolio-view"
+import type { CachedQuote } from "@/lib/quotes-core"
+import { fetchQuotes } from "@/lib/quotes"
 import { supabase } from "@/lib/supabase"
 
 export const genericError = "Não foi possível concluir. Tente de novo."
@@ -10,6 +12,8 @@ export interface CarteiraData {
   assets: AssetRow[]
   entries: EntryRow[]
   accounts: AccountRow[]
+  /** Market quotes keyed by ticker (empty when unavailable; manual fallback applies). */
+  quotes: Map<string, CachedQuote>
 }
 
 export async function loadCarteiraData(): Promise<CarteiraData | null> {
@@ -27,9 +31,21 @@ export async function loadCarteiraData(): Promise<CarteiraData | null> {
     supabase.from("accounts").select("id,name,institution,currency,type,last_four_digits").order("name"),
   ])
   if (assetsRes.error || entriesRes.error || accountsRes.error) return null
+  const assets = (assetsRes.data ?? []) as AssetRow[]
+  const marketSymbols = [
+    ...new Set(
+      assets
+        .filter(
+          (a) => a.price_mode === "market" && a.ticker && a.asset_class !== "crypto",
+        )
+        .map((a) => a.ticker as string),
+    ),
+  ]
+  const quotes = await fetchQuotes(marketSymbols)
   return {
-    assets: (assetsRes.data ?? []) as AssetRow[],
+    assets,
     entries: (entriesRes.data ?? []) as EntryRow[],
     accounts: (accountsRes.data ?? []) as AccountRow[],
+    quotes,
   }
 }

@@ -1,5 +1,6 @@
 import { computePortfolio, type LedgerEntryInput } from "@wealthtrack/domain"
 import Decimal from "decimal.js"
+import { isQuoteStale, type CachedQuote } from "@/lib/quotes-core"
 
 export interface AssetRow {
   id: string
@@ -60,9 +61,15 @@ export interface CarteiraRow {
   marketValue: Decimal | null
   result: Decimal
   weight: Decimal | null
+  /** Market quote actually used (price_mode=market), or null when manual/unpriced. */
+  quote: CachedQuote | null
 }
 
-export function computeCarteira(assets: AssetRow[], entries: EntryRow[]): CarteiraRow[] {
+export function computeCarteira(
+  assets: AssetRow[],
+  entries: EntryRow[],
+  quotes?: ReadonlyMap<string, CachedQuote>,
+): CarteiraRow[] {
   const { positions } = computePortfolio(entries.map(toDomainInput))
 
   const rows = assets.map((asset) => {
@@ -70,7 +77,15 @@ export function computeCarteira(assets: AssetRow[], entries: EntryRow[]): Cartei
     const quantity = p?.quantity ?? new Decimal(0)
     const totalCost = p?.totalCost ?? new Decimal(0)
     const realizedProfit = p?.realizedProfit ?? new Decimal(0)
-    const price = asset.manual_price ? new Decimal(asset.manual_price) : null
+    const quote =
+      asset.price_mode === "market" && asset.ticker
+        ? (quotes?.get(asset.ticker) ?? null)
+        : null
+    const price = quote
+      ? new Decimal(quote.price)
+      : asset.manual_price
+        ? new Decimal(asset.manual_price)
+        : null
     const marketValue = quantity.isZero()
       ? new Decimal(0)
       : price
@@ -87,6 +102,7 @@ export function computeCarteira(assets: AssetRow[], entries: EntryRow[]): Cartei
       marketValue,
       result,
       weight: null as Decimal | null,
+      quote,
     }
   })
 
@@ -143,6 +159,7 @@ export interface DashboardData {
   invested: Decimal
   patrimony: Decimal
   unpricedCount: number
+  staleCount: number
   month: PeriodTotals
   year: PeriodTotals
   allTime: PeriodTotals
@@ -153,8 +170,9 @@ export function computeDashboard(
   assets: AssetRow[],
   entries: EntryRow[],
   now: Date = new Date(),
+  quotes?: ReadonlyMap<string, CachedQuote>,
 ): DashboardData {
-  const rows = computeCarteira(assets, entries)
+  const rows = computeCarteira(assets, entries, quotes)
   const yyyy = now.getFullYear()
   const mm = String(now.getMonth() + 1).padStart(2, "0")
   const monthStart = `${yyyy}-${mm}-01`
@@ -163,12 +181,16 @@ export function computeDashboard(
   let invested = new Decimal(0)
   let patrimony = new Decimal(0)
   let unpricedCount = 0
+  let staleCount = 0
   const byClassMap = new Map<string, Decimal>()
   for (const r of rows) {
     invested = invested.plus(r.totalCost)
     const basis = r.marketValue ?? r.totalCost
     patrimony = patrimony.plus(basis)
     if (!r.quantity.isZero() && r.marketValue === null) unpricedCount += 1
+    if (!r.quantity.isZero() && r.quote && isQuoteStale(r.quote.fetchedAt, now.getTime())) {
+      staleCount += 1
+    }
     if (basis.greaterThan(0)) {
       const label = r.asset.asset_class
       byClassMap.set(label, (byClassMap.get(label) ?? new Decimal(0)).plus(basis))
@@ -184,6 +206,7 @@ export function computeDashboard(
     invested,
     patrimony,
     unpricedCount,
+    staleCount,
     month: periodTotals(entries, monthStart),
     year: periodTotals(entries, yearStart),
     allTime: periodTotals(entries),

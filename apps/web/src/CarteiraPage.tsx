@@ -21,6 +21,7 @@ import {
   type CarteiraRow,
 } from "@/lib/portfolio-view"
 import { genericError, loadCarteiraData, selectClass, type CarteiraData } from "@/lib/carteira-data"
+import { isQuoteStale } from "@/lib/quotes-core"
 import { supabase } from "@/lib/supabase"
 
 export function CarteiraTable({ rows }: { rows: CarteiraRow[] }) {
@@ -55,7 +56,12 @@ export function CarteiraTable({ rows }: { rows: CarteiraRow[] }) {
               </td>
               <td className="py-2 pr-3 text-right whitespace-nowrap">{formatQty(r.quantity.toString())}</td>
               <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.averagePrice.toString())}</td>
-              <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.asset.manual_price)}</td>
+              <td className="py-2 pr-3 text-right whitespace-nowrap">
+                {formatBRL(r.quote ? r.quote.price : r.asset.manual_price)}
+                {r.quote && isQuoteStale(r.quote.fetchedAt, Date.now()) ? (
+                  <span className="hint"> (defasada)</span>
+                ) : null}
+              </td>
               <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.marketValue?.toString())}</td>
               <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.result.toString())}</td>
               <td className="py-2 text-right whitespace-nowrap">
@@ -175,7 +181,7 @@ export function CarteiraPage({ userId }: { userId: string }) {
     await load()
   }
 
-  const rows = data ? computeCarteira(data.assets, data.entries) : []
+  const rows = data ? computeCarteira(data.assets, data.entries, data.quotes) : []
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4">
