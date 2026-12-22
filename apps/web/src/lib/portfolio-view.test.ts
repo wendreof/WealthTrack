@@ -152,3 +152,38 @@ describe("computeDashboard", () => {
     expect(empty.byClass).toEqual([])
   })
 })
+
+describe("market quotes", () => {
+  const buy = entry({ id: "b1", quantity: "10", unit_price: "30.00", fees: "0" })
+  const quote = (fetchedAt: string) => ({
+    symbol: "PETR4",
+    price: "40.00",
+    fetchedAt,
+    source: "brapi",
+  })
+
+  it("prices market-mode assets from the quote cache", () => {
+    const market = asset({ price_mode: "market", manual_price: null })
+    const quotes = new Map([["PETR4", quote("2026-06-15T10:00:00.000Z")]])
+    const dash = computeDashboard([market], [buy], new Date(2026, 5, 15, 12), quotes)
+    expect(dash.patrimony.toString()).toBe("400")
+    expect(dash.unpricedCount).toBe(0)
+    expect(dash.staleCount).toBe(0)
+  })
+
+  it("counts quotes older than 12h as stale but still priced", () => {
+    const market = asset({ price_mode: "market", manual_price: null })
+    const quotes = new Map([["PETR4", quote("2026-06-12T10:00:00.000Z")]])
+    const dash = computeDashboard([market], [buy], new Date(2026, 5, 15, 12), quotes)
+    expect(dash.patrimony.toString()).toBe("400")
+    expect(dash.staleCount).toBe(1)
+  })
+
+  it("manual-mode assets ignore the quote cache", () => {
+    const manual = asset({ price_mode: "manual", manual_price: "35.00" })
+    const quotes = new Map([["PETR4", quote("2026-06-15T10:00:00.000Z")]])
+    const dash = computeDashboard([manual], [buy], new Date(2026, 5, 15, 12), quotes)
+    expect(dash.patrimony.toString()).toBe("350")
+    expect(dash.staleCount).toBe(0)
+  })
+})
