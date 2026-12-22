@@ -3,6 +3,7 @@ import {
   cycleStartFor,
   isQuoteStale,
   parseBrapiQuote,
+  parseCoinGeckoBatch,
   resolveQuotes,
   type CachedQuote,
   type QuoteDeps,
@@ -102,6 +103,50 @@ describe("resolveQuotes", () => {
   })
 })
 
+describe("resolveQuotes batched provider (CoinGecko)", () => {
+  it("spends one counted call for all stale symbols and writes per-symbol cache", async () => {
+    const batchCalls: string[][] = []
+    const { deps, cache, calls } = makeDeps({
+      fetchPricesBatch: async (symbols) => {
+        batchCalls.push(symbols)
+        return new Map([
+          ["BTC", "500000.00"],
+          ["ETH", "15000.00"],
+        ])
+      },
+    })
+    cache.set("BTC", {
+      symbol: "BTC",
+      price: "480000.00",
+      fetchedAt: "2026-12-21T10:00:00.000Z",
+      source: "coingecko",
+    })
+    const out = await resolveQuotes(["BTC", "ETH"], deps, "coingecko")
+    expect(batchCalls).toEqual([["BTC", "ETH"]])
+    expect(calls.increment).toBe(1)
+    expect(calls.fetch).toEqual([])
+    expect(out.map((q) => q.price).sort()).toEqual(["15000.00", "500000.00"])
+    expect(calls.write.every((q) => q.source === "coingecko")).toBe(true)
+  })
+
+  it("falls back to cached quotes for ids missing from the batch response", async () => {
+    const { deps, cache } = makeDeps({
+      fetchPricesBatch: async () => new Map([["BTC", "500000.00"]]),
+    })
+    cache.set("ETH", {
+      symbol: "ETH",
+      price: "14000.00",
+      fetchedAt: "2026-12-21T10:00:00.000Z",
+      source: "coingecko",
+    })
+    const out = await resolveQuotes(["BTC", "ETH"], deps, "coingecko")
+    expect(out.map((q) => [q.symbol, q.price])).toEqual([
+      ["BTC", "500000.00"],
+      ["ETH", "14000.00"],
+    ])
+  })
+})
+
 describe("parseBrapiQuote", () => {
   it("reads regularMarketPrice from the documented v2 shape", () => {
     const payload = {
@@ -121,6 +166,29 @@ describe("parseBrapiQuote", () => {
     expect(parseBrapiQuote({ results: [] })).toBeNull()
     expect(parseBrapiQuote({ results: [{ data: {} }] })).toBeNull()
     expect(parseBrapiQuote({ results: [{ data: { regularMarketPrice: -1 } }] })).toBeNull()
+  })
+})
+
+describe("parseCoinGeckoBatch", () => {
+  it("maps ids to symbols with decimal-string prices", () => {
+    const out = parseCoinGeckoBatch(
+      { bitcoin: { brl: 500000.5 }, ethereum: { brl: 15000 } },
+      new Map([
+        ["bitcoin", "BTC"],
+        ["ethereum", "ETH"],
+      ]),
+    )
+    expect(out.get("BTC")).toBe("500000.5")
+    expect(out.get("ETH")).toBe("15000")
+  })
+
+  it("skips unknown ids and malformed entries", () => {
+    const out = parseCoinGeckoBatch(
+      { dogecoin: { brl: 1 }, bitcoin: { brl: "x" }, solana: null },
+      new Map([["bitcoin", "BTC"]]),
+    )
+    expect(out.size).toBe(0)
+    expect(parseCoinGeckoBatch(null, new Map())).toEqual(new Map())
   })
 })
 

@@ -15,6 +15,7 @@ function asset(overrides: Partial<AssetRow>): AssetRow {
     currency: "BRL",
     price_mode: "manual",
     manual_price: "40.00",
+    coingecko_id: null,
     indexer: null,
     rate: null,
     maturity: null,

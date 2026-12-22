@@ -21,7 +21,7 @@ export async function loadCarteiraData(): Promise<CarteiraData | null> {
   const [assetsRes, entriesRes, accountsRes] = await Promise.all([
     supabase
       .from("assets")
-      .select("id,ticker,name,asset_class,currency,price_mode,manual_price,indexer,rate,maturity")
+      .select("id,ticker,name,asset_class,currency,price_mode,manual_price,coingecko_id,indexer,rate,maturity")
       .order("ticker"),
     supabase
       .from("ledger_entries")
@@ -32,16 +32,20 @@ export async function loadCarteiraData(): Promise<CarteiraData | null> {
   ])
   if (assetsRes.error || entriesRes.error || accountsRes.error) return null
   const assets = (assetsRes.data ?? []) as AssetRow[]
-  const marketSymbols = [
+  const marketAssets = assets.filter((a) => a.price_mode === "market" && a.ticker)
+  const brapiSymbols = [
     ...new Set(
-      assets
-        .filter(
-          (a) => a.price_mode === "market" && a.ticker && a.asset_class !== "crypto",
-        )
+      marketAssets.filter((a) => a.asset_class !== "crypto").map((a) => a.ticker as string),
+    ),
+  ]
+  const cryptoSymbols = [
+    ...new Set(
+      marketAssets
+        .filter((a) => a.asset_class === "crypto" && a.coingecko_id)
         .map((a) => a.ticker as string),
     ),
   ]
-  const quotes = await fetchQuotes(marketSymbols)
+  const quotes = await fetchQuotes(brapiSymbols, cryptoSymbols)
   return {
     assets,
     entries: (entriesRes.data ?? []) as EntryRow[],

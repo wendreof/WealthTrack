@@ -143,6 +143,7 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
           {row.quote ? (
             <p>
               <span className="text-muted-foreground">Cotação de mercado:</span> {formatBRL(row.quote.price)}
+              {row.quote.source === "coingecko" ? " · CoinGecko" : ""}
               {isQuoteStale(row.quote.fetchedAt, Date.now()) ? " (defasada)" : ""} ·{" "}
               {new Date(row.quote.fetchedAt).toLocaleString("pt-BR", {
                 day: "2-digit",

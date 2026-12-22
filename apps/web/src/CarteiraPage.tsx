@@ -58,6 +58,7 @@ export function CarteiraTable({ rows }: { rows: CarteiraRow[] }) {
               <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.averagePrice.toString())}</td>
               <td className="py-2 pr-3 text-right whitespace-nowrap">
                 {formatBRL(r.quote ? r.quote.price : r.asset.manual_price)}
+                {r.quote?.source === "coingecko" ? <span className="hint"> CoinGecko</span> : null}
                 {r.quote && isQuoteStale(r.quote.fetchedAt, Date.now()) ? (
                   <span className="hint"> (defasada)</span>
                 ) : null}
@@ -114,6 +115,7 @@ export function CarteiraPage({ userId }: { userId: string }) {
       currency: String(raw.currency ?? "BRL"),
       priceMode: String(raw.priceMode ?? "manual"),
       manualPrice: String(raw.manualPrice ?? ""),
+      coingeckoId: String(raw.coingeckoId ?? ""),
       indexer: raw.indexer ? String(raw.indexer) : undefined,
       rate: String(raw.rate ?? ""),
       maturity: String(raw.maturity ?? ""),
@@ -261,7 +263,7 @@ export function CarteiraPage({ userId }: { userId: string }) {
                 placeholder="Ex.: 32.50"
                 enterKeyHint="done"
               />
-              <span className="hint">Usada para valor de mercado até a fase 3.</span>
+              <span className="hint">Usada no modo manual; no modo mercado vale a cotação em cache.</span>
             </div>
             <div className="field">
               <Label htmlFor="currency">Moeda</Label>
@@ -298,6 +300,23 @@ export function CarteiraPage({ userId }: { userId: string }) {
                   <Input id="maturity" name="maturity" type="date" required enterKeyHint="done" />
                 </div>
               </>
+            ) : null}
+
+            {assetClass === "crypto" ? (
+              <div className="field">
+                <Label htmlFor="coingeckoId">
+                  ID CoinGecko <span aria-hidden="true">*</span>
+                </Label>
+                <Input
+                  id="coingeckoId"
+                  name="coingeckoId"
+                  type="text"
+                  required
+                  placeholder="Ex.: bitcoin"
+                  enterKeyHint="done"
+                />
+                <span className="hint">Identificador na CoinGecko, usado nas cotações de mercado.</span>
+              </div>
             ) : null}
 
             <div className="sm:col-span-2">
