@@ -6,7 +6,7 @@ function dec(value: DecimalInput | undefined): Decimal {
 }
 
 /** Whole days since the Unix epoch for an ISO `yyyy-mm-dd` date (UTC). */
-function parseDay(iso: string): number {
+export function parseDay(iso: string): number {
   const [y, m, d] = iso.split("-").map(Number)
   return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000)
 }
@@ -138,13 +138,16 @@ export function accumulateRateFactor(
   from: string,
   to: string,
   cadence: "daily" | "monthly",
+  /** Percent of the index applied (100 = full index; 90 = 90% of CDI). */
+  scalePct: DecimalInput = "100",
 ): AccumulatedFactor {
   const inWindow = points
     .filter((p) => p.day >= from && p.day <= to)
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
 
+  const scale = dec(scalePct).div(100)
   const factor = inWindow.reduce(
-    (acc, p) => acc.times(new Decimal(1).plus(dec(p.value).div(100))),
+    (acc, p) => acc.times(new Decimal(1).plus(dec(p.value).times(scale).div(100))),
     new Decimal(1),
   )
 

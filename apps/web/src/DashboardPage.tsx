@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
-import { accumulateRateFactor, modifiedDietz } from "@wealthtrack/domain"
+import { accumulateRateFactor, modifiedDietz, type IndexPoint } from "@wealthtrack/domain"
 import type Decimal from "decimal.js"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
@@ -46,7 +46,9 @@ function formatIndexPct(factor: Decimal): string {
   return `${factor.minus(1).times(100).toFixed(2).replace(".", ",")}%`
 }
 
-async function loadPerformance(loaded: CarteiraData): Promise<PerfRow[]> {
+async function loadPerformance(
+  loaded: CarteiraData,
+): Promise<{ rows: PerfRow[]; series: Map<number, IndexPoint[]> }> {
   const today = isoToday()
   const [yyyy, mm] = today.split("-")
   const monthStart = `${yyyy}-${mm}-01`
@@ -56,12 +58,14 @@ async function loadPerformance(loaded: CarteiraData): Promise<PerfRow[]> {
     today,
   )
   const neededFrom = firstEntry < yearStart ? firstEntry : yearStart
-  const series = await ensureSeries(neededFrom, today)
+  const series: Map<number, IndexPoint[]> = loaded.accrual
+    ? new Map(loaded.accrual.seriesByCode)
+    : await ensureSeries(neededFrom, today)
   const cdiPoints = series.get(12) ?? []
   const ipcaPoints = series.get(433) ?? []
   const domainEntries = loaded.entries.map(toDomainInput)
 
-  return [
+  const rows = [
     { label: "Mês", from: monthStart },
     { label: "Ano", from: yearStart },
     { label: "Acumulado", from: firstEntry },
@@ -77,6 +81,7 @@ async function loadPerformance(loaded: CarteiraData): Promise<PerfRow[]> {
       incomplete: !cdi.complete || !ipca.complete,
     }
   })
+  return { rows, series }
 }
 
 export function DashboardPage() {
@@ -92,10 +97,21 @@ export function DashboardPage() {
         setMessage(genericError)
         return
       }
-      setData(computeDashboard(loaded.assets, loaded.entries, new Date(), loaded.quotes))
+      setData(
+        computeDashboard(loaded.assets, loaded.entries, new Date(), loaded.quotes, loaded.accrual),
+      )
       if (loaded.entries.length > 0) {
         try {
-          setPerf(await loadPerformance(loaded))
+          const { rows, series } = await loadPerformance(loaded)
+          setPerf(rows)
+          if (!loaded.accrual) {
+            setData(
+              computeDashboard(loaded.assets, loaded.entries, new Date(), loaded.quotes, {
+                seriesByCode: series,
+                asOf: isoToday(),
+              }),
+            )
+          }
         } catch {
           setPerfError(true)
         }
@@ -148,6 +164,9 @@ export function DashboardPage() {
       ? `Investimentos; ${data.unpricedCount} sem cotação entram pelo custo.`
       : "Investimentos.",
     data.staleCount > 0 ? `${data.staleCount} com cotação defasada.` : "",
+    data.accrualIncompleteCount > 0
+      ? `${data.accrualIncompleteCount} em renda fixa a custo (cálculo incompleto).`
+      : "",
     "Saldos bancários na fase 4.",
   ]
     .filter(Boolean)

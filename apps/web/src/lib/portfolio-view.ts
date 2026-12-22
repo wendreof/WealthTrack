@@ -1,4 +1,11 @@
-import { computePortfolio, type LedgerEntryInput } from "@wealthtrack/domain"
+import {
+  accruedValue,
+  computePortfolio,
+  type AccruedValue,
+  type FixedIncomeIndexer,
+  type IndexPoint,
+  type LedgerEntryInput,
+} from "@wealthtrack/domain"
 import Decimal from "decimal.js"
 import { isQuoteStale, type CachedQuote } from "@/lib/quotes-core"
 
@@ -64,12 +71,24 @@ export interface CarteiraRow {
   weight: Decimal | null
   /** Market quote actually used (price_mode=market), or null when manual/unpriced. */
   quote: CachedQuote | null
+  /** True when a calculated (accrued) value was computed for this row. */
+  accrued: boolean
+  /** Calculated basis but series missing/incomplete (value falls back to cost). */
+  accrualIncomplete: boolean
+  matured: boolean
+}
+
+/** BCB series + valuation date for fixed-income accrual (price_mode=calculated). */
+export interface AccrualContext {
+  seriesByCode: ReadonlyMap<number, IndexPoint[]>
+  asOf: string
 }
 
 export function computeCarteira(
   assets: AssetRow[],
   entries: EntryRow[],
   quotes?: ReadonlyMap<string, CachedQuote>,
+  accrual?: AccrualContext | null,
 ): CarteiraRow[] {
   const { positions } = computePortfolio(entries.map(toDomainInput))
 
@@ -87,11 +106,34 @@ export function computeCarteira(
       : asset.manual_price
         ? new Decimal(asset.manual_price)
         : null
+    const isCalculated =
+      asset.asset_class === "fixed_income" && asset.price_mode === "calculated"
+    const accrued: AccruedValue | null =
+      isCalculated && accrual
+        ? accruedValue(
+            entries.filter((e) => e.asset_id === asset.id).map(toDomainInput),
+            {
+              indexer: (asset.indexer as FixedIncomeIndexer | null) ?? "selic",
+              rate: asset.rate ?? "0",
+              maturity: asset.maturity,
+            },
+            {
+              cdi: accrual.seriesByCode.get(12) ?? [],
+              ipca: accrual.seriesByCode.get(433) ?? [],
+            },
+            accrual.asOf,
+          )
+        : null
+    const accrualIncomplete = isCalculated && (!accrued || !accrued.complete)
     const marketValue = quantity.isZero()
       ? new Decimal(0)
-      : price
-        ? quantity.times(price)
-        : null
+      : accrued && accrued.complete
+        ? accrued.value
+        : isCalculated && accrual
+          ? totalCost
+          : price
+            ? quantity.times(price)
+            : null
     const result =
       marketValue === null ? realizedProfit : realizedProfit.plus(marketValue).minus(totalCost)
     return {
@@ -104,6 +146,9 @@ export function computeCarteira(
       result,
       weight: null as Decimal | null,
       quote,
+      accrued: accrued !== null,
+      accrualIncomplete,
+      matured: accrued?.matured ?? false,
     }
   })
 
@@ -161,6 +206,7 @@ export interface DashboardData {
   patrimony: Decimal
   unpricedCount: number
   staleCount: number
+  accrualIncompleteCount: number
   month: PeriodTotals
   year: PeriodTotals
   allTime: PeriodTotals
@@ -172,8 +218,9 @@ export function computeDashboard(
   entries: EntryRow[],
   now: Date = new Date(),
   quotes?: ReadonlyMap<string, CachedQuote>,
+  accrual?: AccrualContext | null,
 ): DashboardData {
-  const rows = computeCarteira(assets, entries, quotes)
+  const rows = computeCarteira(assets, entries, quotes, accrual)
   const yyyy = now.getFullYear()
   const mm = String(now.getMonth() + 1).padStart(2, "0")
   const monthStart = `${yyyy}-${mm}-01`
@@ -183,6 +230,7 @@ export function computeDashboard(
   let patrimony = new Decimal(0)
   let unpricedCount = 0
   let staleCount = 0
+  let accrualIncompleteCount = 0
   const byClassMap = new Map<string, Decimal>()
   for (const r of rows) {
     invested = invested.plus(r.totalCost)
@@ -192,6 +240,7 @@ export function computeDashboard(
     if (!r.quantity.isZero() && r.quote && isQuoteStale(r.quote.fetchedAt, now.getTime())) {
       staleCount += 1
     }
+    if (!r.quantity.isZero() && r.accrualIncomplete) accrualIncompleteCount += 1
     if (basis.greaterThan(0)) {
       const label = r.asset.asset_class
       byClassMap.set(label, (byClassMap.get(label) ?? new Decimal(0)).plus(basis))
@@ -208,6 +257,7 @@ export function computeDashboard(
     patrimony,
     unpricedCount,
     staleCount,
+    accrualIncompleteCount,
     month: periodTotals(entries, monthStart),
     year: periodTotals(entries, yearStart),
     allTime: periodTotals(entries),

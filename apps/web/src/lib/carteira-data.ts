@@ -1,7 +1,14 @@
-import type { AccountRow, AssetRow, EntryRow } from "@/lib/portfolio-view"
+import { ensureSeries } from "@/lib/bcb-series"
+import type { AccrualContext, AccountRow, AssetRow, EntryRow } from "@/lib/portfolio-view"
 import type { CachedQuote } from "@/lib/quotes-core"
 import { fetchQuotes } from "@/lib/quotes"
 import { supabase } from "@/lib/supabase"
+
+function todayIsoLocal(now: Date = new Date()): string {
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const dd = String(now.getDate()).padStart(2, "0")
+  return `${now.getFullYear()}-${mm}-${dd}`
+}
 
 export const genericError = "Não foi possível concluir. Tente de novo."
 
@@ -14,6 +21,8 @@ export interface CarteiraData {
   accounts: AccountRow[]
   /** Market quotes keyed by ticker (empty when unavailable; manual fallback applies). */
   quotes: Map<string, CachedQuote>
+  /** BCB series for fixed-income accrual; null when no calculated assets or load failed. */
+  accrual: AccrualContext | null
 }
 
 export async function loadCarteiraData(): Promise<CarteiraData | null> {
@@ -46,10 +55,30 @@ export async function loadCarteiraData(): Promise<CarteiraData | null> {
     ),
   ]
   const quotes = await fetchQuotes(brapiSymbols, cryptoSymbols)
+
+  const entries = (entriesRes.data ?? []) as EntryRow[]
+  let accrual: AccrualContext | null = null
+  const hasCalculated = assets.some(
+    (a) => a.asset_class === "fixed_income" && a.price_mode === "calculated",
+  )
+  if (hasCalculated && entries.length > 0) {
+    try {
+      const today = todayIsoLocal()
+      const from = entries.reduce(
+        (min, e) => (e.occurred_on < min ? e.occurred_on : min),
+        today,
+      )
+      accrual = { seriesByCode: await ensureSeries(from, today), asOf: today }
+    } catch {
+      accrual = null
+    }
+  }
+
   return {
     assets,
-    entries: (entriesRes.data ?? []) as EntryRow[],
+    entries,
     accounts: (accountsRes.data ?? []) as AccountRow[],
     quotes,
+    accrual,
   }
 }

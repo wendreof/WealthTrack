@@ -36,7 +36,7 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
     setEntries(
       [...assetEntries].sort((a, b) => (a.occurred_on > b.occurred_on ? -1 : 1)),
     )
-    const [computed] = computeCarteira([asset], assetEntries, data.quotes)
+    const [computed] = computeCarteira([asset], assetEntries, data.quotes, data.accrual)
     setRow(computed ?? null)
   }, [assetId])
 
@@ -156,6 +156,15 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
           <p>
             <span className="text-muted-foreground">Valor de mercado:</span> {formatBRL(row.marketValue?.toString())}
           </p>
+          {row.accrued || row.accrualIncomplete ? (
+            <p>
+              <span className="text-muted-foreground">Rendimento calculado:</span>{" "}
+              {row.accrualIncomplete
+                ? "incompleto — valor exibido a custo"
+                : "incluído no valor de mercado"}
+              {row.matured ? " · vencido" : ""}
+            </p>
+          ) : null}
           <p>
             <span className="text-muted-foreground">Resultado:</span> {formatBRL(row.result.toString())}
           </p>

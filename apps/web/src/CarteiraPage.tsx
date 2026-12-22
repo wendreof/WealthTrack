@@ -63,7 +63,11 @@ export function CarteiraTable({ rows }: { rows: CarteiraRow[] }) {
                   <span className="hint"> (defasada)</span>
                 ) : null}
               </td>
-              <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.marketValue?.toString())}</td>
+              <td className="py-2 pr-3 text-right whitespace-nowrap">
+                {formatBRL(r.marketValue?.toString())}
+                {r.accrualIncomplete ? <span className="hint"> (incompleto)</span> : null}
+                {r.matured ? <span className="hint"> (vencido)</span> : null}
+              </td>
               <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.result.toString())}</td>
               <td className="py-2 text-right whitespace-nowrap">
                 {r.weight ? `${r.weight.toFixed(1).replace(".", ",")}%` : "—"}
@@ -183,7 +187,7 @@ export function CarteiraPage({ userId }: { userId: string }) {
     await load()
   }
 
-  const rows = data ? computeCarteira(data.assets, data.entries, data.quotes) : []
+  const rows = data ? computeCarteira(data.assets, data.entries, data.quotes, data.accrual) : []
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4">
