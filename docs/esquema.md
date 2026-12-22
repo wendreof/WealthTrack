@@ -20,12 +20,14 @@ Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 - `push_subscriptions` — endpoint, p256dh, auth. The endpoint never leaves to another user.
 - `alert_rules` — type, threshold, schedule. The domain evaluates. The Edge Function only sends.
 
-## Market (later phases)
+## Market (phase 3, migrated)
 
-- `quote_cache` — symbol, instant, price, source, stale flag.
-- `price_history` — symbol, day, close, source. Unique `(symbol, day, source)`.
-- `economic_series` — SGS code, day, value.
-- `provider_usage` — provider, month, count.
+- `quote_cache` — symbol, source, price numeric, `fetched_at`. Primary key `(symbol, source)`. Staleness is derived from `fetched_at` at read time, never stored.
+- `price_history` — symbol, day, close numeric, source. Unique `(symbol, day, source)`.
+- `economic_series` — SGS code, day, value numeric. Primary key `(code, day)`.
+- `provider_usage` — provider, `cycle_start` (provider billing-cycle first day; brapi does not renew on the 1st), count. Primary key `(provider, cycle_start)`.
+
+All four: RLS enabled, SELECT for authenticated, no write policies — writes only from Edge Functions via the service role key.
 
 `assistant_facts` is not a table. The package is computed on the fly.
 
