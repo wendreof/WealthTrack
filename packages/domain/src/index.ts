@@ -14,3 +14,10 @@ export {
   type DietzResult,
   type IndexPoint,
 } from "./performance"
+export {
+  accruedValue,
+  type AccrualParams,
+  type AccrualSeries,
+  type AccruedValue,
+  type FixedIncomeIndexer,
+} from "./accrual"

@@ -188,3 +188,54 @@ describe("market quotes", () => {
     expect(dash.staleCount).toBe(0)
   })
 })
+
+describe("calculated fixed income", () => {
+  const fixedAsset = asset({
+    id: "fx1",
+    ticker: "TESOURO",
+    asset_class: "fixed_income",
+    price_mode: "calculated",
+    manual_price: null,
+    indexer: "fixed",
+    rate: "10",
+  })
+  const buyFx = entry({
+    id: "fxb1",
+    asset_id: "fx1",
+    entry_type: "buy",
+    quantity: "1",
+    unit_price: "1000",
+    occurred_on: "2025-01-01",
+  })
+
+  it("values at the accrued amount when the series is complete", () => {
+    const accrual = { seriesByCode: new Map(), asOf: "2026-01-01" }
+    const dash = computeDashboard([fixedAsset], [buyFx], new Date(2026, 0, 1), undefined, accrual)
+    expect(dash.patrimony.toString()).toBe("1100")
+    expect(dash.accrualIncompleteCount).toBe(0)
+  })
+
+  it("falls back to cost with the incomplete flag when the series has gaps", () => {
+    const cdiAsset = asset({
+      id: "fx2",
+      ticker: "CDB",
+      asset_class: "fixed_income",
+      price_mode: "calculated",
+      manual_price: null,
+      indexer: "cdi",
+      rate: "100",
+    })
+    const buyCdi = entry({
+      id: "fxb2",
+      asset_id: "fx2",
+      entry_type: "buy",
+      quantity: "1",
+      unit_price: "100",
+      occurred_on: "2026-01-01",
+    })
+    const accrual = { seriesByCode: new Map(), asOf: "2026-01-05" }
+    const dash = computeDashboard([cdiAsset], [buyCdi], new Date(2026, 0, 5), undefined, accrual)
+    expect(dash.patrimony.toString()).toBe("100")
+    expect(dash.accrualIncompleteCount).toBe(1)
+  })
+})
