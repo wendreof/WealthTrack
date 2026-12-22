@@ -15,12 +15,15 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    env:
+      # `secrets` is not accessible inside step `if` expressions; map once here.
+      HAS_SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET_KEY != '' }}
     steps:
       - name: Warn when the Supabase secret is not configured
-        if: ${{ secrets.SUPABASE_SECRET_KEY == '' }}
+        if: ${{ !env.HAS_SUPABASE_SECRET }}
         run: echo "::warning::SUPABASE_SECRET_KEY secret not set; skipping daily quote refresh. Add the project secret key (sb_secret_... or legacy service_role) as a repository secret."
       - name: Refresh stale quotes
-        if: ${{ secrets.SUPABASE_SECRET_KEY != '' }}
+        if: ${{ env.HAS_SUPABASE_SECRET }}
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
