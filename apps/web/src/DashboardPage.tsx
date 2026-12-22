@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react"
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
+import { accumulateRateFactor, modifiedDietz } from "@wealthtrack/domain"
+import type Decimal from "decimal.js"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
+import { ensureSeries } from "@/lib/bcb-series"
 import { genericError, loadCarteiraData, type CarteiraData } from "@/lib/carteira-data"
-import { computeDashboard, type DashboardData } from "@/lib/portfolio-view"
+import { computeDashboard, toDomainInput, type DashboardData } from "@/lib/portfolio-view"
 
 const CHART_COLORS = ["#22c55e", "#16a34a", "#15803d", "#4ade80", "#86efac", "#14532d", "#a3e635"]
 
@@ -21,9 +24,66 @@ function StatCard({ label, value, hint }: { label: string; value: string; hint?:
   )
 }
 
+interface PerfRow {
+  label: string
+  dietz: string
+  cdi: string
+  ipca: string
+  incomplete: boolean
+}
+
+function isoToday(now: Date = new Date()): string {
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const dd = String(now.getDate()).padStart(2, "0")
+  return `${now.getFullYear()}-${mm}-${dd}`
+}
+
+function formatPct(rate: Decimal | null): string {
+  return rate === null ? "—" : `${rate.times(100).toFixed(2).replace(".", ",")}%`
+}
+
+function formatIndexPct(factor: Decimal): string {
+  return `${factor.minus(1).times(100).toFixed(2).replace(".", ",")}%`
+}
+
+async function loadPerformance(loaded: CarteiraData): Promise<PerfRow[]> {
+  const today = isoToday()
+  const [yyyy, mm] = today.split("-")
+  const monthStart = `${yyyy}-${mm}-01`
+  const yearStart = `${yyyy}-01-01`
+  const firstEntry = loaded.entries.reduce(
+    (min, e) => (e.occurred_on < min ? e.occurred_on : min),
+    today,
+  )
+  const neededFrom = firstEntry < yearStart ? firstEntry : yearStart
+  const series = await ensureSeries(neededFrom, today)
+  const cdiPoints = series.get(12) ?? []
+  const ipcaPoints = series.get(433) ?? []
+  const domainEntries = loaded.entries.map(toDomainInput)
+
+  return [
+    { label: "Mês", from: monthStart },
+    { label: "Ano", from: yearStart },
+    { label: "Acumulado", from: firstEntry },
+  ].map(({ label, from }) => {
+    const dietz = modifiedDietz(domainEntries, from, today)
+    const cdi = accumulateRateFactor(cdiPoints, from, today, "daily")
+    const ipca = accumulateRateFactor(ipcaPoints, from, today, "monthly")
+    return {
+      label,
+      dietz: formatPct(dietz.rate),
+      cdi: formatIndexPct(cdi.factor),
+      ipca: formatIndexPct(ipca.factor),
+      incomplete: !cdi.complete || !ipca.complete,
+    }
+  })
+}
+
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [message, setMessage] = useState("")
+  const [perf, setPerf] = useState<PerfRow[] | null>(null)
+  const [perfError, setPerfError] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -33,6 +93,13 @@ export function DashboardPage() {
         return
       }
       setData(computeDashboard(loaded.assets, loaded.entries))
+      if (loaded.entries.length > 0) {
+        try {
+          setPerf(await loadPerformance(loaded))
+        } catch {
+          setPerfError(true)
+        }
+      }
     })()
   }, [])
 
@@ -108,6 +175,54 @@ export function DashboardPage() {
           hint="Realizado + renda − taxas, desde o início."
         />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle id="desempenho-title">Desempenho vs. CDI/IPCA</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {perfError ? (
+            <p className="text-sm text-muted-foreground">Séries econômicas indisponíveis no momento.</p>
+          ) : perf === null ? (
+            <p className="text-sm text-muted-foreground">Carregando séries do BCB…</p>
+          ) : (
+            <>
+              <div className="overflow-x-auto" role="region" aria-labelledby="desempenho-title" tabIndex={0}>
+                <table className="w-full text-sm">
+                  <caption className="visually-hidden">
+                    Rentabilidade de Dietz sobre custo comparada à acumulação de CDI e IPCA do BCB por período
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="pb-2 text-left font-medium text-muted-foreground">Período</th>
+                      <th scope="col" className="pb-2 text-right font-medium text-muted-foreground">Dietz</th>
+                      <th scope="col" className="pb-2 text-right font-medium text-muted-foreground">CDI</th>
+                      <th scope="col" className="pb-2 text-right font-medium text-muted-foreground">IPCA</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {perf.map((row) => (
+                      <tr key={row.label} className="border-t">
+                        <th scope="row" className="py-2 text-left font-normal">
+                          {row.label}
+                          {row.incomplete ? " *" : ""}
+                        </th>
+                        <td className="py-2 text-right">{row.dietz}</td>
+                        <td className="py-2 text-right">{row.cdi}</td>
+                        <td className="py-2 text-right">{row.ipca}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="hint mt-2">
+                Rentabilidade de Dietz sobre custo — estimativa que não inclui a valorização não realizada das
+                posições. * Comparação incompleta: lacunas nas séries do período.
+              </p>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

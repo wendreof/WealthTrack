@@ -7,3 +7,10 @@ export {
   type LedgerEntryInput,
   type PortfolioResult,
 } from "./portfolio"
+export {
+  accumulateRateFactor,
+  modifiedDietz,
+  type AccumulatedFactor,
+  type DietzResult,
+  type IndexPoint,
+} from "./performance"

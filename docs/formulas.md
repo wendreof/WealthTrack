@@ -23,9 +23,16 @@ Transfer between own accounts: pair with the same id, outside income, expense an
 
 Period return with dated contributions and withdrawals. Never present this calculation as TWR.
 
+Phase 3 definition (cost basis — historical prices do not exist yet, so begin/end values are the average-price engine's cost bases and unrealized appreciation is excluded by construction):
+
+- Signed flows, investor -> portfolio positive: buy = +(quantity × price + fees); sell = −(quantity × price − fees); dividend/JCP/FII income = −received; standalone fee = +amount (paid in from outside cash); adjustment = −net amount; bonus/split/transfer = 0.
+- Gain = end basis − begin basis − Σ flows (identically realized + income − fees).
+- Rate = gain / (begin basis + Σ flow × (T − t)/T), T and t in whole days. Null rate when the capital base is not positive or the window is shorter than a day.
+- UI labels this an estimate on cost basis.
+
 ## CDI
 
-Accumulated daily factor of series 12 over the same window: product of `1 + rate/100`. If a day is missing from the series, the report says the comparison is incomplete.
+Accumulated daily factor of series 12 over the same window: product of `1 + rate/100`. If a day is missing from the series, the report says the comparison is incomplete. BCB publishes business days only; the implemented completeness rule tolerates normal non-publication gaps (daily: incomplete on >7-day edge gaps or >12-day interior gaps; monthly IPCA: incomplete on a missing leading/interior month, trailing unpublished current month tolerated).
 
 ## Fixed income
 

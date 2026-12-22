@@ -27,7 +27,7 @@ Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 - `economic_series` — SGS code, day, value numeric. Primary key `(code, day)`.
 - `provider_usage` — provider, `cycle_start` (provider billing-cycle first day; brapi does not renew on the 1st), count. Primary key `(provider, cycle_start)`.
 
-All four: RLS enabled, SELECT for authenticated, no write policies — writes only from Edge Functions via the service role key.
+All four: RLS enabled, SELECT for authenticated. Writes only from Edge Functions via the service role key — **except** `economic_series`, which additionally allows authenticated INSERT/UPDATE for browser-direct BCB ingestion (official public data, idempotent upserts; Phase 3 #19 exception).
 
 `assistant_facts` is not a table. The package is computed on the fly.
 
