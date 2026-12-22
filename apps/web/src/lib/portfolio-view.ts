@@ -10,6 +10,7 @@ export interface AssetRow {
   currency: string
   price_mode: string
   manual_price: string | null
+  coingecko_id: string | null
   indexer: string | null
   rate: string | null
   maturity: string | null

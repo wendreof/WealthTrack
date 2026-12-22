@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2"
 import {
   parseBrapiQuote,
+  parseCoinGeckoBatch,
   type QuoteDeps,
 } from "../../../apps/web/src/lib/quotes-core.ts"
 
@@ -28,15 +29,15 @@ export function expectedSecrets(): string[] {
   return values
 }
 
-export function makeDeps(): QuoteDeps {
+export function makeDeps(provider: string): QuoteDeps {
   const admin = adminClient()
-  return {
+  const deps: QuoteDeps = {
     readCache: async (symbol) => {
       const { data } = await admin
         .from("quote_cache")
         .select("symbol,price,fetched_at,source")
         .eq("symbol", symbol)
-        .eq("source", "brapi")
+        .eq("source", provider)
         .maybeSingle()
       if (!data) return null
       return {
@@ -98,4 +99,37 @@ export function makeDeps(): QuoteDeps {
     },
     now: () => new Date(),
   }
+
+  if (provider === "coingecko") {
+    deps.fetchPricesBatch = async (tickers) => {
+      const prices = new Map<string, string>()
+      const apiKey = Deno.env.get("COINGECKO_API_KEY")
+      if (!apiKey || tickers.length === 0) return prices
+      const { data } = await admin
+        .from("assets")
+        .select("ticker,coingecko_id")
+        .in("ticker", tickers)
+        .not("coingecko_id", "is", null)
+      if (!data || data.length === 0) return prices
+      const idToSymbol = new Map<string, string>()
+      for (const row of data) {
+        if (row.ticker && row.coingecko_id) {
+          idToSymbol.set(String(row.coingecko_id), String(row.ticker))
+        }
+      }
+      const ids = [...idToSymbol.keys()]
+      if (ids.length === 0) return prices
+      try {
+        const res = await fetch(
+          `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids.join(","))}&vs_currencies=brl`,
+          { headers: { "x-cg-demo-api-key": apiKey } },
+        )
+        if (!res.ok) return prices
+        return parseCoinGeckoBatch(await res.json(), idToSymbol)
+      } catch {
+        return prices
+      }
+    }
+  }
+  return deps
 }

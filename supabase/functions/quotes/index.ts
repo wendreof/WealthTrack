@@ -29,12 +29,23 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: "invalid_body" }, 400)
   }
-  const rawSymbols = (body as { symbols?: unknown })?.symbols
-  if (!Array.isArray(rawSymbols)) return json({ error: "invalid_body" }, 400)
-  const symbols = rawSymbols.filter(
-    (s): s is string => typeof s === "string" && s.length > 0 && s.length <= 32,
-  )
+  const parsed = body as {
+    symbols?: unknown
+    brapiSymbols?: unknown
+    cryptoSymbols?: unknown
+  }
+  const clean = (v: unknown): string[] | null =>
+    Array.isArray(v)
+      ? v.filter((s): s is string => typeof s === "string" && s.length > 0 && s.length <= 32)
+      : null
+  // Legacy `{symbols}` bodies (pre-#21 clients) map to brapi.
+  const brapiSymbols = clean(parsed.brapiSymbols ?? parsed.symbols)
+  const cryptoSymbols = clean(parsed.cryptoSymbols ?? [])
+  if (!brapiSymbols || !cryptoSymbols) return json({ error: "invalid_body" }, 400)
 
-  const quotes = await resolveQuotes(symbols, makeDeps())
+  const quotes = [
+    ...(await resolveQuotes(brapiSymbols, makeDeps("brapi"), "brapi")),
+    ...(await resolveQuotes(cryptoSymbols, makeDeps("coingecko"), "coingecko")),
+  ]
   return json({ quotes })
 })

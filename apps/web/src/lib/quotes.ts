@@ -7,13 +7,14 @@ import { supabase } from "./supabase"
  * an empty map so callers fall back to manual prices.
  */
 export async function fetchQuotes(
-  symbols: string[],
+  brapiSymbols: string[],
+  cryptoSymbols: string[] = [],
 ): Promise<Map<string, CachedQuote>> {
   const quotes = new Map<string, CachedQuote>()
-  if (!supabase || symbols.length === 0) return quotes
+  if (!supabase || (brapiSymbols.length === 0 && cryptoSymbols.length === 0)) return quotes
   try {
     const { data, error } = await supabase.functions.invoke("quotes", {
-      body: { symbols },
+      body: { brapiSymbols, cryptoSymbols },
     })
     if (error) return quotes
     const list = (data as { quotes?: CachedQuote[] } | null)?.quotes ?? []

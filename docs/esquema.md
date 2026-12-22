@@ -11,7 +11,7 @@ Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 ## Personal (later phases)
 
 - `accounts` — name, institution, currency, type. At most the last 4 digits.
-- `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity.
+- `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity. Crypto stores `coingecko_id` (Phase 3).
 - `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment. Quantity, price, fees, date, `asset_id`.
 - `bank_transactions` — date, signed amount, description, category, `account_id`, `transfer_pair_id`, unique import hash per user.
 - `categories` — income, expense or transfer.

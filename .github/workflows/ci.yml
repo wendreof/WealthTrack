@@ -30,7 +30,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - name: Reject server secrets in the web app
-        run: if grep -RInE "service_role|sb_secret_|BRAPI_API_KEY" apps/web --exclude-dir=node_modules; then exit 1; fi
+        run: if grep -RInE "service_role|sb_secret_|BRAPI_API_KEY|COINGECKO_API_KEY" apps/web --exclude-dir=node_modules; then exit 1; fi
       - run: pnpm build
       - name: Install Playwright Chromium
         run: pnpm --filter web exec playwright install --with-deps chromium

@@ -43,6 +43,7 @@ export const assetFormSchema = z
     currency: z.string().trim().length(3, "Use o código da moeda, ex.: BRL.").default("BRL"),
     priceMode: z.enum(PRICE_MODES).default("manual"),
     manualPrice: z.union([z.literal(""), unsignedDecimal]).optional(),
+    coingeckoId: z.string().trim().max(80).optional(),
     indexer: z.enum(INDEXERS).optional(),
     rate: z.union([z.literal(""), unsignedDecimal]).optional(),
     maturity: z.string().optional(),
@@ -59,6 +60,13 @@ export const assetFormSchema = z
         ctx.addIssue({ code: "custom", path: ["maturity"], message: "Informe o vencimento." })
       }
     }
+    if (values.assetClass === "crypto" && values.priceMode === "market" && !values.coingeckoId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["coingeckoId"],
+        message: "Informe o ID CoinGecko (ex.: bitcoin).",
+      })
+    }
   })
 
 export type AssetFormValues = z.infer<typeof assetFormSchema>
@@ -71,6 +79,8 @@ export function toAssetPayload(values: AssetFormValues) {
     currency: values.currency.trim().toUpperCase(),
     price_mode: values.priceMode,
     manual_price: values.manualPrice ? values.manualPrice : null,
+    coingecko_id:
+      values.assetClass === "crypto" && values.coingeckoId ? values.coingeckoId : null,
     indexer: values.assetClass === "fixed_income" ? (values.indexer ?? null) : null,
     rate: values.assetClass === "fixed_income" && values.rate ? values.rate : null,
     maturity:
