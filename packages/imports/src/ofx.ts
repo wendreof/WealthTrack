@@ -6,6 +6,8 @@ export interface OfxResult {
   accountType: string | null
   currency: string | null
   ledgerBalance: string | null
+  /** ISO date of LEDGERBAL/DTASOF, when present. */
+  ledgerAsOf: string | null
   transactions: StatementTransaction[]
   errors: ParseError[]
 }
@@ -44,6 +46,7 @@ export function parseOfx(text: string): OfxResult {
     accountType: null,
     currency: null,
     ledgerBalance: null,
+    ledgerAsOf: null,
     transactions: [],
     errors: [],
   }
@@ -56,10 +59,14 @@ export function parseOfx(text: string): OfxResult {
   const accountType = /<CCSTMTRS>/i.test(text) ? "CREDITCARD" : acctType
 
   let ledgerBalance: string | null = null
+  let ledgerAsOf: string | null = null
   const ledgerIdx = text.search(/<LEDGERBAL>/i)
   if (ledgerIdx >= 0) {
-    const balRaw = tagValue(text.slice(ledgerIdx), "BALAMT")
+    const ledgerBlock = text.slice(ledgerIdx)
+    const balRaw = tagValue(ledgerBlock, "BALAMT")
     ledgerBalance = balRaw !== null ? parseAmount(balRaw) : null
+    const asOfRaw = tagValue(ledgerBlock, "DTASOF")
+    ledgerAsOf = asOfRaw !== null ? parseOfxDate(asOfRaw) : null
   }
 
   const blocks = text.split(/<STMTTRN>/i).slice(1)
@@ -93,5 +100,5 @@ export function parseOfx(text: string): OfxResult {
     return { ...empty, errors: [{ row: 0, reason: "not an OFX file" }] }
   }
 
-  return { ok: true, accountType, currency, ledgerBalance, transactions, errors }
+  return { ok: true, accountType, currency, ledgerBalance, ledgerAsOf, transactions, errors }
 }

@@ -19,6 +19,9 @@ importers:
       '@wealthtrack/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@wealthtrack/imports':
+        specifier: workspace:*
+        version: link:../../packages/imports
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

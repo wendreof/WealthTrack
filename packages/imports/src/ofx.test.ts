@@ -91,6 +91,7 @@ describe("parseOfx", () => {
     expect(result.accountType).toBe("CHECKING")
     expect(result.currency).toBe("BRL")
     expect(result.ledgerBalance).toBe("1873.2")
+    expect(result.ledgerAsOf).toBe("2026-12-01")
     expect(result.errors).toEqual([])
     expect(result.transactions).toHaveLength(2)
     expect(result.transactions[0]).toEqual({
