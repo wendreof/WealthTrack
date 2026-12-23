@@ -13,6 +13,6 @@
     "build": "pnpm --filter web build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
-    "test": "pnpm --filter @wealthtrack/domain test && pnpm --filter web test"
+    "test": "pnpm --filter @wealthtrack/domain test && pnpm --filter @wealthtrack/imports test && pnpm --filter web test"
   }
 }
