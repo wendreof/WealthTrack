@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react"
+import {
+  findTransferPairs,
+  type PairableRow,
+  type TransferPairMatch,
+} from "@wealthtrack/imports"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -15,6 +20,31 @@ import {
 } from "@/lib/contas-data"
 import { genericError, selectClass } from "@/lib/carteira-data"
 import { supabase } from "@/lib/supabase"
+import {
+  applyTransferPair,
+  pairKey,
+  parseDismissed,
+  serializeDismissed,
+  unlinkTransferPair,
+} from "@/lib/transfer-pairs"
+
+const DISMISS_KEY = "wt-transfer-dismissed"
+
+function readDismissed(): Set<string> {
+  try {
+    return parseDismissed(window.sessionStorage.getItem(DISMISS_KEY))
+  } catch {
+    return new Set()
+  }
+}
+
+function writeDismissed(dismissed: Set<string>): void {
+  try {
+    window.sessionStorage.setItem(DISMISS_KEY, serializeDismissed(dismissed))
+  } catch {
+    // Storage unavailable: dismissal is best-effort for this session.
+  }
+}
 
 function isoToBr(iso: string): string {
   const [y, m, d] = iso.split("-")
@@ -157,6 +187,10 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
   const [message, setMessage] = useState("")
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<"loading" | "ready" | "notfound">("loading")
+  const [ready, setReady] = useState(false)
+  const [scanRows, setScanRows] = useState<PairableRow[]>([])
+  const [suggestions, setSuggestions] = useState<TransferPairMatch[]>([])
+  const [accountNames, setAccountNames] = useState<Record<string, string>>({})
 
   const loadAccount = useCallback(async () => {
     if (!supabase) return
@@ -182,12 +216,70 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
     setStatus("ready")
   }, [accountId])
 
-  const loadCategories = useCallback(async () => {
-    if (!supabase) return
+  const loadCategories = useCallback(async (): Promise<CategoryRow[]> => {
+    if (!supabase) return []
     await supabase.rpc("ensure_default_categories")
     const { data, error } = await supabase.from("categories").select("id,name,kind").order("name")
-    if (!error) setCategories((data ?? []) as CategoryRow[])
+    const cats = error ? [] : ((data ?? []) as CategoryRow[])
+    setCategories(cats)
+    return cats
   }, [])
+
+  /**
+   * App-side pairing scan over the user's unpaired rows (RLS-scoped, so
+   * nothing pairs across users): auto-confidence pairs are applied once
+   * (session-dismissed pairs stay unlinked), the rest become suggestions.
+   */
+  const runPairingScan = useCallback(async (cats: CategoryRow[]) => {
+    if (!supabase) return
+    const [scanRes, accountsRes] = await Promise.all([
+      supabase
+        .from("bank_transactions")
+        .select("id,account_id,posted_date,amount,description,transfer_pair_id")
+        .is("transfer_pair_id", null)
+        .limit(5000),
+      supabase.from("accounts").select("id,name"),
+    ])
+    if (scanRes.error || accountsRes.error) return
+    const rows: PairableRow[] = (scanRes.data ?? []).map((r) => ({
+      id: r.id,
+      accountId: r.account_id,
+      postedDate: r.posted_date,
+      amount: r.amount,
+      description: r.description,
+      transferPairId: r.transfer_pair_id,
+    }))
+    setScanRows(rows)
+    setAccountNames(
+      Object.fromEntries((accountsRes.data ?? []).map((a: { id: string; name: string }) => [a.id, a.name])),
+    )
+    const transferCat = cats.find((c) => c.kind === "transfer")
+    const dismissed = readDismissed()
+    const remaining: TransferPairMatch[] = []
+    for (const match of findTransferPairs(rows)) {
+      const key = pairKey(match.rowA, match.rowB)
+      if (match.confidence === "auto" && transferCat && !dismissed.has(key)) {
+        const outcome = await applyTransferPair(supabase, match.rowA, match.rowB, transferCat.id)
+        if (outcome.ok) continue
+      }
+      remaining.push(match)
+    }
+    setSuggestions(remaining)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      await loadAccount()
+      const cats = await loadCategories()
+      if (cancelled) return
+      await runPairingScan(cats)
+      if (!cancelled) setReady(true)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [loadAccount, loadCategories, runPairingScan])
 
   const loadStatement = useCallback(async () => {
     if (!supabase) return
@@ -218,13 +310,55 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
   }, [accountId, page, total, filterFrom, filterTo, filterCategory])
 
   useEffect(() => {
-    void loadAccount()
-    void loadCategories()
-  }, [loadAccount, loadCategories])
+    if (ready) void loadStatement()
+  }, [ready, loadStatement])
 
-  useEffect(() => {
-    void loadStatement()
-  }, [loadStatement])
+  async function unlink(row: StatementRow) {
+    if (!supabase || !row.transfer_pair_id) return
+    const outcome = await unlinkTransferPair(supabase, {
+      id: row.id,
+      transferPairId: row.transfer_pair_id,
+    })
+    if (!outcome.ok) {
+      setMessage(outcome.code ? genericError : "Não foi possível remover o vínculo.")
+      return
+    }
+    const dismissed = readDismissed()
+    dismissed.add(pairKey(row.id, row.transfer_pair_id))
+    writeDismissed(dismissed)
+    setSuggestions((prev) =>
+      prev.filter(
+        (m) =>
+          !(
+            (m.rowA === row.id && m.rowB === row.transfer_pair_id) ||
+            (m.rowB === row.id && m.rowA === row.transfer_pair_id)
+          ),
+      ),
+    )
+    setMessage("Vínculo de transferência removido.")
+    await loadStatement()
+  }
+
+  async function pairSuggested(match: TransferPairMatch) {
+    if (!supabase) return
+    const transferCat = categories.find((c) => c.kind === "transfer")
+    if (!transferCat) {
+      setMessage("Categoria Transferência não encontrada. Recarregue a página.")
+      return
+    }
+    const outcome = await applyTransferPair(supabase, match.rowA, match.rowB, transferCat.id)
+    if (!outcome.ok) {
+      setMessage(
+        outcome.rolledBack
+          ? "Não foi possível vincular a transferência. Tente novamente."
+          : genericError,
+      )
+      return
+    }
+    setSuggestions((prev) => prev.filter((m) => m !== match))
+    setMessage("Transferência vinculada.")
+    await loadStatement()
+  }
 
   async function setCategory(row: StatementRow, value: string) {
     if (!supabase) return
@@ -321,6 +455,12 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
   const bounds = pageBounds(page, total)
   const categoryName = (id: string | null) =>
     id === null ? null : (categories.find((c) => c.id === id)?.name ?? "—")
+  const scanById = (id: string) => scanRows.find((r) => r.id === id)
+  const visibleSuggestions = suggestions.filter((m) => {
+    const a = scanById(m.rowA)
+    const b = scanById(m.rowB)
+    return a?.accountId === accountId || b?.accountId === accountId
+  })
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4">
@@ -492,6 +632,16 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
                         >
                           Aplicar à descrição
                         </Button>
+                        {row.transfer_pair_id ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => void unlink(row)}
+                            title="Desvincular esta transferência"
+                          >
+                            Desvincular
+                          </Button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -543,6 +693,42 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
           </div>
         </CardContent>
       </Card>
+
+      {visibleSuggestions.length > 0 ? (
+        <Card aria-labelledby="transfer-suggestions-title">
+          <CardHeader>
+            <CardTitle id="transfer-suggestions-title">Sugestões de transferência</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {visibleSuggestions.map((match) => {
+              const a = scanById(match.rowA)
+              const b = scanById(match.rowB)
+              if (!a || !b) return null
+              return (
+                <div
+                  key={`${match.rowA}|${match.rowB}`}
+                  className="flex flex-col gap-2 rounded-md border border-border/60 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="text-sm">
+                    {[a, b].map((side) => (
+                      <p key={side.id} className="truncate">
+                        {isoToBr(side.postedDate)} · {side.description} ·{" "}
+                        {formatBRL(side.amount)} · {accountNames[side.accountId] ?? "—"}
+                      </p>
+                    ))}
+                    <p className="text-xs text-muted-foreground">
+                      {match.confidence === "auto" ? "Detecção automática" : "Detecção aproximada"}
+                    </p>
+                  </div>
+                  <Button type="button" onClick={() => void pairSuggested(match)}>
+                    Vincular
+                  </Button>
+                </div>
+              )
+            })}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {message ? (
         <p role="status" className="text-sm">

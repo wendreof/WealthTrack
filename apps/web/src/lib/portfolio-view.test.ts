@@ -115,6 +115,32 @@ describe("periodTotals", () => {
     expect(empty.net.toString()).toBe("0")
     expect(empty.realized.toString()).toBe("0")
   })
+
+  it("does not throw when a transfer pair straddles the month boundary", () => {
+    const withPair = [
+      ...entries,
+      entry({
+        id: "t-out",
+        entry_type: "transfer",
+        transfer_pair_id: "pair-1",
+        occurred_on: "2026-01-30",
+      }),
+      entry({
+        id: "t-in",
+        entry_type: "transfer",
+        transfer_pair_id: "pair-1",
+        occurred_on: "2026-02-02",
+      }),
+    ]
+    const feb = periodTotals(withPair, "2026-02-01")
+    // Same as all-time here (data ends in June); transfers add nothing.
+    expect(feb.net.toString()).toBe("26")
+    expect(feb.income.toString()).toBe("20")
+    expect(feb.fees.toString()).toBe("10")
+    // The "before" cutoff sees only one side of the pair — must not throw.
+    const janBefore = periodTotals(withPair, "2026-02-01", "2026-01-31")
+    expect(janBefore.net.toString()).toBe("0")
+  })
 })
 
 describe("computeDashboard", () => {

@@ -18,7 +18,11 @@ function monthIndex(iso: string): number {
 
 /** Sum of position cost bases from entries up to (and including) `cutoff`. */
 function costBasisAt(entries: LedgerEntryInput[], cutoff: string): Decimal {
-  const { positions } = computePortfolio(entries.filter((e) => e.occurredOn <= cutoff))
+  // Windowed view: a transfer pair straddling the cutoff legitimately shows
+  // one side only and must not throw (cross-month/cross-window pairs).
+  const { positions } = computePortfolio(entries.filter((e) => e.occurredOn <= cutoff), {
+    requireCompleteTransferPairs: false,
+  })
   return Object.values(positions).reduce((sum, p) => sum.plus(p.totalCost), new Decimal(0))
 }
 

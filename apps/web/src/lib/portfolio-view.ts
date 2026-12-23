@@ -187,9 +187,12 @@ function dayBefore(isoDate: string): string {
  * Unrealized variation is excluded: manual prices only exist "now".
  */
 export function periodTotals(entries: EntryRow[], from?: string, to?: string): PeriodTotals {
+  // Windowed cutoffs: a ledger transfer pair straddling the boundary shows
+  // one side only here and must not throw (regression test in this file).
   const upto = (cutoff?: string) =>
     computePortfolio(
       entries.filter((e) => !cutoff || e.occurred_on <= cutoff).map(toDomainInput),
+      { requireCompleteTransferPairs: false },
     )
   const end = upto(to)
   const before = from ? upto(dayBefore(from)) : null

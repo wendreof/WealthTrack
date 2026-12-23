@@ -117,7 +117,8 @@ export function accruedValue(
   let prevCost = new Decimal(0)
   for (let i = 0; i < sorted.length; i++) {
     const entry = sorted[i]
-    const after = computePortfolio(sorted.slice(0, i + 1))
+    // Incremental window: a transfer pair may straddle `i`; tolerate it.
+    const after = computePortfolio(sorted.slice(0, i + 1), { requireCompleteTransferPairs: false })
     const position = Object.values(after.positions)[0]
     const cost = position?.totalCost ?? new Decimal(0)
     const delta = cost.minus(prevCost)
