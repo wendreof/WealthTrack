@@ -167,7 +167,7 @@ export function DashboardPage() {
     data.accrualIncompleteCount > 0
       ? `${data.accrualIncompleteCount} em renda fixa a custo (cálculo incompleto).`
       : "",
-    "Saldos bancários na fase 4.",
+    "Saldos bancários em Contas.",
   ]
     .filter(Boolean)
     .join(" ")

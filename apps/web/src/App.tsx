@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js"
 import { AuthScreen } from "@/AuthScreen"
 import { CarteiraDetailPage } from "@/CarteiraDetailPage"
 import { CarteiraPage } from "@/CarteiraPage"
+import { ContaDetailPage, ContasPage } from "@/ContasPage"
 import { DashboardPage } from "@/DashboardPage"
 import { ImportarPage } from "@/ImportarPage"
 import { OperacoesPage } from "@/OperacoesPage"
@@ -69,6 +70,7 @@ export function App() {
         <nav aria-label="Principal" className="flex items-center gap-4">
           {navLink("/", "Início")}
           {navLink("/carteira", "Carteira")}
+          {navLink("/contas", "Contas")}
           {navLink("/operacoes", "Operações")}
           {navLink("/importar", "Importar")}
           <span className="hidden text-sm text-muted-foreground sm:inline">{session.user.email}</span>
@@ -87,6 +89,10 @@ export function App() {
         <OperacoesPage userId={session.user.id} />
       ) : window.location.pathname === "/importar" ? (
         <ImportarPage userId={session.user.id} />
+      ) : window.location.pathname === "/contas" ? (
+        <ContasPage />
+      ) : window.location.pathname.startsWith("/contas/") ? (
+        <ContaDetailPage accountId={window.location.pathname.slice("/contas/".length)} />
       ) : window.location.pathname === "/carteira" ? (
         <CarteiraPage userId={session.user.id} />
       ) : window.location.pathname.startsWith("/carteira/") ? (
