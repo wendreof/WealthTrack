@@ -4,6 +4,7 @@ import { AuthScreen } from "@/AuthScreen"
 import { CarteiraDetailPage } from "@/CarteiraDetailPage"
 import { CarteiraPage } from "@/CarteiraPage"
 import { DashboardPage } from "@/DashboardPage"
+import { ImportarPage } from "@/ImportarPage"
 import { OperacoesPage } from "@/OperacoesPage"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
@@ -69,6 +70,7 @@ export function App() {
           {navLink("/", "Início")}
           {navLink("/carteira", "Carteira")}
           {navLink("/operacoes", "Operações")}
+          {navLink("/importar", "Importar")}
           <span className="hidden text-sm text-muted-foreground sm:inline">{session.user.email}</span>
           <Button
             type="button"
@@ -83,6 +85,8 @@ export function App() {
       </header>
       {window.location.pathname === "/operacoes" ? (
         <OperacoesPage userId={session.user.id} />
+      ) : window.location.pathname === "/importar" ? (
+        <ImportarPage userId={session.user.id} />
       ) : window.location.pathname === "/carteira" ? (
         <CarteiraPage userId={session.user.id} />
       ) : window.location.pathname.startsWith("/carteira/") ? (

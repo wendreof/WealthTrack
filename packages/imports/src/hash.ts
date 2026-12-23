@@ -1,7 +1,8 @@
 import Decimal from "decimal.js"
 
-export async function sha256Hex(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input))
+export async function sha256Hex(input: string | Uint8Array): Promise<string> {
+  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input
+  const digest = await crypto.subtle.digest("SHA-256", bytes)
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("")
@@ -12,12 +13,15 @@ export async function fitidImportHash(accountId: string, fitid: string): Promise
   return sha256Hex(`fitid:${accountId}:${fitid}`)
 }
 
-/** Content fallback for sources without FITID (CSV). Amounts normalize via Decimal. */
-export async function contentImportHash(tx: {
-  postedDate: string
-  amount: string
-  description: string
-}): Promise<string> {
+/**
+ * Content fallback for sources without FITID (CSV). Account-scoped so the same
+ * (date, amount, description) on two different accounts never collides;
+ * amounts normalize through Decimal.
+ */
+export async function contentImportHash(
+  accountId: string,
+  tx: { postedDate: string; amount: string; description: string },
+): Promise<string> {
   const amount = new Decimal(tx.amount).toString()
-  return sha256Hex(`content:${tx.postedDate}|${amount}|${tx.description}`)
+  return sha256Hex(`content:${accountId}:${tx.postedDate}|${amount}|${tx.description}`)
 }

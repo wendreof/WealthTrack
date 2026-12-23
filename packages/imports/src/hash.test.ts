@@ -49,11 +49,18 @@ describe("import hashes", () => {
     expect(a1).toMatch(/^[0-9a-f]{64}$/)
   })
 
-  it("content hash normalizes amounts and keys on all fields", async () => {
+  it("content hash is account-scoped, normalizes amounts and keys on all fields", async () => {
     const base = { postedDate: "2026-11-15", amount: "10", description: "X" }
-    const same = await contentImportHash({ ...base, amount: "10.0" })
-    expect(await contentImportHash(base)).toBe(same)
-    expect(await contentImportHash({ ...base, postedDate: "2026-11-16" })).not.toBe(same)
-    expect(await contentImportHash({ ...base, description: "Y" })).not.toBe(same)
+    const same = await contentImportHash("acct-1", { ...base, amount: "10.0" })
+    expect(await contentImportHash("acct-1", base)).toBe(same)
+    expect(await contentImportHash("acct-2", base)).not.toBe(same)
+    expect(await contentImportHash("acct-1", { ...base, postedDate: "2026-11-16" })).not.toBe(same)
+    expect(await contentImportHash("acct-1", { ...base, description: "Y" })).not.toBe(same)
+  })
+
+  it("sha256Hex accepts raw bytes (file hashing)", async () => {
+    expect(await sha256Hex(new TextEncoder().encode("abc"))).toBe(
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    )
   })
 })

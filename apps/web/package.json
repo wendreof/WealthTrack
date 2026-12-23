@@ -15,6 +15,7 @@
     "@radix-ui/react-slot": "^1.5.3",
     "@supabase/supabase-js": "^2.120.1",
     "@wealthtrack/domain": "workspace:*",
+    "@wealthtrack/imports": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "decimal.js": "^10.6.0",
