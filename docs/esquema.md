@@ -2,23 +2,32 @@
 
 Everything personal has `user_id uuid references auth.users` and RLS `auth.uid() = user_id`. Shared market data is read for authenticated users and written only by the Edge Function. Money is `numeric`, never float.
 
-Phase 1 migrates only `profiles`. The rest is documented for later phases.
+Phase 1 migrates `profiles`; phases 2–4 add the tables below. Future phases are noted where they live.
 
 ## profiles (phase 1)
 
 Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 
-## Personal (later phases)
+## Investments (phase 2, migrated)
 
-- `accounts` — name, institution, currency, type. At most the last 4 digits.
+- `accounts` — name, institution, currency, type (`bank`, `brokerage`, `other`). At most the last 4 digits.
 - `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity. Crypto stores `coingecko_id` (Phase 3).
-- `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment. Quantity, price, fees, date, `asset_id`.
-- `bank_transactions` — date, signed amount, description, category, `account_id`, `transfer_pair_id`, unique import hash per user.
-- `categories` — income, expense or transfer.
-- `other_assets` and `liabilities` — balance and date.
-- `import_batches` — source, count, errors, `created_at`.
+- `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment, transfer. Quantity, price, fees, date, `asset_id`, `transfer_pair_id`.
+
+## Future (phase 5)
+
 - `push_subscriptions` — endpoint, p256dh, auth. The endpoint never leaves to another user.
 - `alert_rules` — type, threshold, schedule. The domain evaluates. The Edge Function only sends.
+
+## Bank (phase 4, migrated)
+
+- `accounts` gained `opening_balance numeric(18,2) not null default 0`. Balances stay **derived**: opening + sum(signed `bank_transactions.amount`) — never stored per account.
+- `bank_transactions` — `posted_date`, signed `amount` (holder's side; income/expense derived by app from sign + account type), `description`, `category_id`, `transfer_pair_id`, `fitid`, `import_hash`, `import_batch_id`. Unique `(user_id, import_hash)` — the duplicate-import defense. Index `(user_id, account_id, posted_date)`.
+- `categories` — `kind` in (`income`, `expense`, `transfer`), unique `(user_id, name)`. pt-BR defaults seeded per user by RPC `ensure_default_categories()` (security invoker, called by the app on first load).
+- `other_assets` — name, `value` numeric, `kind` (`property`, `vehicle`, `other`), `updated_at`.
+- `liabilities` — name, `principal` numeric, `kind` (`loan`, `mortgage`, `card`, `other`), `updated_at`.
+- `import_batches` — `format` (`ofx`/`csv`), `file_name`, `file_hash`, row counts, `errors` jsonb (reason + row number only, never statement descriptions).
+- Integrity: trigger `bank_transactions_transfer_category` rejects any row with `transfer_pair_id` whose category is missing or not `kind = transfer` (check violation, mirrors the Phase 2 ledger rule).
 
 ## Market (phase 3, migrated)
 
