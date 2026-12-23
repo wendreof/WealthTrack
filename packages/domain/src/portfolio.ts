@@ -55,6 +55,15 @@ function nonNegative(name: string, value: Decimal): Decimal {
   return value
 }
 
+export interface PortfolioOptions {
+  /**
+   * When false, a transfer pair seen only partially (a date-windowed view of
+   * the ledger) is tolerated instead of throwing. Full-history runs keep the
+   * strict check so a genuinely orphaned pair is still caught.
+   */
+  requireCompleteTransferPairs?: boolean
+}
+
 /**
  * Computes per-asset positions from ledger entries.
  *
@@ -62,7 +71,11 @@ function nonNegative(name: string, value: Decimal): Decimal {
  * net worth are derived here; there is no balance table to diverge from.
  * Entries are processed in `occurredOn` order (stable for same-date ties).
  */
-export function computePortfolio(entries: LedgerEntryInput[]): PortfolioResult {
+export function computePortfolio(
+  entries: LedgerEntryInput[],
+  options: PortfolioOptions = {},
+): PortfolioResult {
+  const requireCompletePairs = options.requireCompleteTransferPairs ?? true
   const sorted = [...entries].sort(
     (a, b) => (a.occurredOn < b.occurredOn ? -1 : a.occurredOn > b.occurredOn ? 1 : 0),
   )
@@ -150,8 +163,10 @@ export function computePortfolio(entries: LedgerEntryInput[]): PortfolioResult {
     }
   }
 
-  for (const [pairId, count] of transferPairs) {
-    if (count !== 2) throw new Error(`transfer pair ${pairId} is incomplete (${count} entries, expected 2)`)
+  if (requireCompletePairs) {
+    for (const [pairId, count] of transferPairs) {
+      if (count !== 2) throw new Error(`transfer pair ${pairId} is incomplete (${count} entries, expected 2)`)
+    }
   }
 
   const positions: Record<string, AssetPosition> = {}

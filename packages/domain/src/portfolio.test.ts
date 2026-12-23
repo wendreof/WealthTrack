@@ -163,6 +163,18 @@ describe("transfers", () => {
       ]),
     ).toThrow(/transfer/)
   })
+
+  test("windowed views tolerate a partially visible pair, strict runs still reject orphans", () => {
+    const first = entry({ type: "transfer", transferPairId: "pair-1", occurredOn: "2026-01-30" })
+    const second = entry({ type: "transfer", transferPairId: "pair-1", occurredOn: "2026-02-02" })
+    // Cross-month window (only one side visible) must not throw…
+    const windowed = computePortfolio([first], { requireCompleteTransferPairs: false })
+    expect(windowed.totalIncome.toString()).toBe("0")
+    expect(windowed.totalFees.toString()).toBe("0")
+    // …while the strict default and the full pair behave as before.
+    expect(() => computePortfolio([first])).toThrow(/transfer/)
+    expect(() => computePortfolio([first, second])).not.toThrow()
+  })
 })
 
 describe("validation", () => {

@@ -69,6 +69,16 @@ describe("modified Dietz (cost basis)", () => {
     expect(oneDay.rate).toBeNull()
   })
 
+  test("a transfer pair straddling the window start does not throw", () => {
+    const entries = [
+      entry({ type: "transfer", transferPairId: "pair-1", occurredOn: "2026-01-30" }),
+      entry({ type: "transfer", transferPairId: "pair-1", occurredOn: "2026-02-02" }),
+    ]
+    const r = modifiedDietz(entries, "2026-02-01", "2026-02-11")
+    expect(r.netFlows.toString()).toBe("0")
+    expect(r.gain.toString()).toBe("0")
+  })
+
   test("income without netAmount uses quantity x price - fees; adjustment is a withdrawal", () => {
     const entries = [
       entry({ type: "buy", quantity: "10", unitPrice: "10", occurredOn: "2026-01-01" }),
