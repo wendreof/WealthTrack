@@ -172,11 +172,12 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
       setStatus("notfound")
       return
     }
+    setAccount(accRes.data as AccountDetail)
     if (amtRes.error) {
       setMessage(genericError)
+      setStatus("ready")
       return
     }
-    setAccount(accRes.data as AccountDetail)
     setAmounts((amtRes.data ?? []).map((r) => r.amount))
     setStatus("ready")
   }, [accountId])
@@ -245,7 +246,7 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
 
   async function applyCategoryToDescription(row: StatementRow) {
     if (!supabase || !row.category_id) return
-    const { error, count } = await supabase
+    const { data, error } = await supabase
       .from("bank_transactions")
       .update({ category_id: row.category_id })
       .eq("description", row.description)
@@ -258,7 +259,7 @@ export function ContaDetailPage({ accountId }: { accountId: string }) {
       )
       return
     }
-    setMessage(`Categoria aplicada a ${count ?? 0} lançamento(s) com a mesma descrição.`)
+    setMessage(`Categoria aplicada a ${(data ?? []).length} lançamento(s) com a mesma descrição.`)
     await loadStatement()
   }
 
