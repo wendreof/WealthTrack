@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
 import { ensureSeries } from "@/lib/bcb-series"
 import { genericError, loadCarteiraData, type CarteiraData } from "@/lib/carteira-data"
+import { computeComposition, linkedAccountIds, type Composition } from "@/lib/patrimonio"
+import { loadPatrimonioExtra, type PatrimonioExtra } from "@/lib/patrimonio-data"
 import { computeDashboard, toDomainInput, type DashboardData } from "@/lib/portfolio-view"
 
 const CHART_COLORS = ["#22c55e", "#16a34a", "#15803d", "#4ade80", "#86efac", "#14532d", "#a3e635"]
@@ -86,17 +88,21 @@ async function loadPerformance(
 
 export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
+  const [extra, setExtra] = useState<PatrimonioExtra | null>(null)
+  const [linked, setLinked] = useState<ReadonlySet<string>>(new Set())
   const [message, setMessage] = useState("")
   const [perf, setPerf] = useState<PerfRow[] | null>(null)
   const [perfError, setPerfError] = useState(false)
 
   useEffect(() => {
     void (async () => {
-      const loaded: CarteiraData | null = await loadCarteiraData()
+      const [loaded, extraData] = await Promise.all([loadCarteiraData(), loadPatrimonioExtra()])
       if (!loaded) {
         setMessage(genericError)
         return
       }
+      setExtra(extraData)
+      setLinked(linkedAccountIds(loaded.entries))
       setData(
         computeDashboard(loaded.assets, loaded.entries, new Date(), loaded.quotes, loaded.accrual),
       )
@@ -137,20 +143,38 @@ export function DashboardPage() {
     )
   }
 
-  if (!data.hasEntries) {
+  const composition: Composition | null =
+    extra && data
+      ? computeComposition({
+          investments: data.patrimony,
+          accounts: extra.accounts,
+          bankRows: extra.bankRows,
+          otherAssets: extra.otherAssets,
+          liabilities: extra.liabilities,
+          linkedAccounts: linked,
+        })
+      : null
+  const netWorth = composition ? composition.net : data.patrimony
+  const hasExtra =
+    composition !== null &&
+    (composition.hasBank || composition.hasOther || composition.hasLiabilities)
+
+  if (!data.hasEntries && !hasExtra) {
     return (
       <main className="mx-auto w-full max-w-4xl p-4">
         <Card>
           <CardHeader>
-            <CardTitle>Nenhum lançamento ainda</CardTitle>
+            <CardTitle>Nada por aqui ainda</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2 text-sm">
             <p className="text-muted-foreground">
-              O painel mostra patrimônio, investido e resultado a partir dos seus lançamentos.
+              O painel mostra patrimônio, investido e resultado a partir dos seus lançamentos e
+              contas.
             </p>
             <p>
-              Comece cadastrando um ativo em <a href="/carteira" className="underline underline-offset-4">Carteira</a>{" "}
-              e lançando a primeira compra em <a href="/operacoes" className="underline underline-offset-4">Operações</a>.
+              Comece cadastrando um ativo em <a href="/carteira" className="underline underline-offset-4">Carteira</a>
+              , lançando a primeira compra em <a href="/operacoes" className="underline underline-offset-4">Operações</a>{" "}
+              ou importando um extrato em <a href="/importar" className="underline underline-offset-4">Importar</a>.
             </p>
           </CardContent>
         </Card>
@@ -160,14 +184,16 @@ export function DashboardPage() {
 
   const totalClass = data.byClass.reduce((sum, c) => sum + c.value, 0)
   const patrimonyHint = [
+    hasExtra
+      ? "Investimentos + saldos + outros bens − dívidas."
+      : "Investimentos. Sem saldos bancários, outros bens ou dívidas ainda.",
     data.unpricedCount > 0
-      ? `Investimentos; ${data.unpricedCount} sem cotação entram pelo custo.`
-      : "Investimentos.",
+      ? `${data.unpricedCount} sem cotação entram pelo custo.`
+      : "",
     data.staleCount > 0 ? `${data.staleCount} com cotação defasada.` : "",
     data.accrualIncompleteCount > 0
       ? `${data.accrualIncompleteCount} em renda fixa a custo (cálculo incompleto).`
       : "",
-    "Saldos bancários em Contas.",
   ]
     .filter(Boolean)
     .join(" ")
@@ -179,27 +205,34 @@ export function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           label="Patrimônio"
-          value={formatBRL(data.patrimony.toString())}
+          value={formatBRL(netWorth.toString())}
           hint={patrimonyHint}
         />
-        <StatCard label="Investido" value={formatBRL(data.invested.toString())} hint="Custo total das posições." />
-        <StatCard
-          label="Resultado no mês"
-          value={formatBRL(data.month.net.toString())}
-          hint="Realizado + renda − taxas do mês."
-        />
-        <StatCard
-          label="Resultado no ano"
-          value={formatBRL(data.year.net.toString())}
-          hint="Realizado + renda − taxas do ano."
-        />
-        <StatCard
-          label="Resultado acumulado"
-          value={formatBRL(data.allTime.net.toString())}
-          hint="Realizado + renda − taxas, desde o início."
-        />
+        {/* Result cards read ledger entries only: bank statement rows and
+            paired transfers never enter income/expense (tracer 5 rules). */}
+        {data.hasEntries ? (
+          <>
+            <StatCard label="Investido" value={formatBRL(data.invested.toString())} hint="Custo total das posições." />
+            <StatCard
+              label="Resultado no mês"
+              value={formatBRL(data.month.net.toString())}
+              hint="Realizado + renda − taxas do mês."
+            />
+            <StatCard
+              label="Resultado no ano"
+              value={formatBRL(data.year.net.toString())}
+              hint="Realizado + renda − taxas do ano."
+            />
+            <StatCard
+              label="Resultado acumulado"
+              value={formatBRL(data.allTime.net.toString())}
+              hint="Realizado + renda − taxas, desde o início."
+            />
+          </>
+        ) : null}
       </div>
 
+      {data.hasEntries ? (
       <Card>
         <CardHeader>
           <CardTitle id="desempenho-title">Desempenho vs. CDI/IPCA</CardTitle>
@@ -247,7 +280,9 @@ export function DashboardPage() {
           )}
         </CardContent>
       </Card>
+      ) : null}
 
+      {data.hasEntries ? (
       <Card>
         <CardHeader>
           <CardTitle id="composicao-title">Composição por classe</CardTitle>
@@ -306,6 +341,7 @@ export function DashboardPage() {
           </p>
         </CardContent>
       </Card>
+      ) : null}
     </div>
   )
 }

@@ -34,6 +34,8 @@ export interface EntryRow {
   net_amount: string
   occurred_on: string
   transfer_pair_id: string | null
+  /** Accounts linked to this entry (double-count guard in patrimonio.ts). */
+  account_id?: string | null
 }
 
 export interface AccountRow {

@@ -7,6 +7,7 @@ import { ContaDetailPage, ContasPage } from "@/ContasPage"
 import { DashboardPage } from "@/DashboardPage"
 import { ImportarPage } from "@/ImportarPage"
 import { OperacoesPage } from "@/OperacoesPage"
+import { PatrimonioPage } from "@/PatrimonioPage"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
 import { installUserInvalid } from "@/user-invalid"
@@ -71,6 +72,7 @@ export function App() {
           {navLink("/", "Início")}
           {navLink("/carteira", "Carteira")}
           {navLink("/contas", "Contas")}
+          {navLink("/patrimonio", "Patrimônio")}
           {navLink("/operacoes", "Operações")}
           {navLink("/importar", "Importar")}
           <span className="hidden text-sm text-muted-foreground sm:inline">{session.user.email}</span>
@@ -93,6 +95,8 @@ export function App() {
         <ContasPage />
       ) : window.location.pathname.startsWith("/contas/") ? (
         <ContaDetailPage accountId={window.location.pathname.slice("/contas/".length)} />
+      ) : window.location.pathname === "/patrimonio" ? (
+        <PatrimonioPage />
       ) : window.location.pathname === "/carteira" ? (
         <CarteiraPage userId={session.user.id} />
       ) : window.location.pathname.startsWith("/carteira/") ? (
