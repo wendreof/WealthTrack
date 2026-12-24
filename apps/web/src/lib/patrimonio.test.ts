@@ -120,18 +120,19 @@ describe("bankBalanceAt", () => {
 
 describe("monthEnds", () => {
   it("returns the last N month ends ascending, ending at the current month", () => {
-    const ends = monthEnds(new Date(Date.UTC(2026, 1, 15)), 3)
+    // Local constructors keep these tests timezone-independent.
+    const ends = monthEnds(new Date(2026, 1, 15), 3)
     expect(ends).toEqual(["2025-12-31", "2026-01-31", "2026-02-28"])
   })
 
   it("handles leap february", () => {
-    const ends = monthEnds(new Date(Date.UTC(2028, 2, 1)), 1)
+    const ends = monthEnds(new Date(2028, 1, 15), 1)
     expect(ends).toEqual(["2028-02-29"])
   })
 })
 
 describe("computeEvolution", () => {
-  const now = new Date(Date.UTC(2026, 2, 15)) // 2026-03-15
+  const now = new Date(2026, 2, 15) // local2026-03-15
   const accounts = [{ id: "bank-1", openingBalance: "100" }]
   const linked = new Set<string>()
 
