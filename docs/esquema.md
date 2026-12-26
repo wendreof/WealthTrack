@@ -48,6 +48,8 @@ All four: RLS enabled, SELECT for authenticated. Writes only from Edge Functions
 
 Position, average price and net worth have no balance table. The UI may memoize the result in memory.
 
+Net worth (`/patrimonio` and the dashboard line) = investments basis (market when quoted, otherwise cost including Phase 3 accrual — never both) + derived balances of cash accounts + `other_assets` Σ − `liabilities` Σ. **Double-count guard:** an `accounts` row linked to `ledger_entries.account_id` is an investment account — it counts once through the investments component and its derived balance is excluded from the bank component (`linkedAccountIds` in `apps/web/src/lib/patrimonio.ts`). Evolution uses cost basis at each month end and labels the chart an approximation (no historical prices or snapshots).
+
 ## Deleting the account
 
 Cascade of the user's tables. Export of the person's own data. No third-party analytics.

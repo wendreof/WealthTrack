@@ -118,7 +118,6 @@ export async function resolveQuotes(
   }
 
   if (deps.fetchPricesBatch) {
-    usage += 1
     await deps.incrementUsage(provider, cycleStart)
     const prices = await deps.fetchPricesBatch(stale.map((s) => s.symbol))
     for (const { symbol, cached } of stale) {

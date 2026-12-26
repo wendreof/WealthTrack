@@ -34,7 +34,9 @@ export async function loadCarteiraData(): Promise<CarteiraData | null> {
       .order("ticker"),
     supabase
       .from("ledger_entries")
-      .select("id,asset_id,entry_type,quantity,unit_price,fees,factor,net_amount,occurred_on,transfer_pair_id")
+      .select(
+        "id,asset_id,entry_type,quantity,unit_price,fees,factor,net_amount,occurred_on,transfer_pair_id,account_id",
+      )
       .order("occurred_on", { ascending: true })
       .limit(1000),
     supabase.from("accounts").select("id,name,institution,currency,type,last_four_digits").order("name"),
