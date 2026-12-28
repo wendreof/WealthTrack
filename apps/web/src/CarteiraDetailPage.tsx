@@ -58,7 +58,7 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
     try {
       const { error } = await supabase
         .from("assets")
-        .update({ manual_price: price })
+        .update({ manual_price: price, manual_price_at: new Date().toISOString() })
         .eq("id", row.asset.id)
       if (error) throw error
       await load()

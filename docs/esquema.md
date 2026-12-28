@@ -14,10 +14,11 @@ Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 - `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity. Crypto stores `coingecko_id` (Phase 3).
 - `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment, transfer. Quantity, price, fees, date, `asset_id`, `transfer_pair_id`.
 
-## Future (phase 5)
+## Push (phase 5, migrated)
 
-- `push_subscriptions` — endpoint, p256dh, auth. The endpoint never leaves to another user.
-- `alert_rules` — type, threshold, schedule. The domain evaluates. The Edge Function only sends.
+- `push_subscriptions` — `endpoint` (globally unique; it is a credential), `p256dh`, `auth`, `user_id`. Readable only by its owner: an endpoint never reaches another user. Dead endpoints are deleted when the sender gets 404/410.
+- `alert_rules` — `type` (`daily_summary`, `stale_quote`, `concentration`, `due_soon`), `threshold` numeric nullable, `enabled`, `last_sent_at` (dedup anchor: one send per rule per day). Unique `(user_id, type)`. The domain evaluates. The Edge Function only sends.
+- `assets` gained `manual_price_at timestamptz` — set whenever `manual_price` is written; staleness of manual quotes is derived from it at read time.
 
 ## Bank (phase 4, migrated)
 
