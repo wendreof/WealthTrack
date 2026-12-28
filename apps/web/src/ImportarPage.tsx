@@ -14,6 +14,10 @@ import {
   type ImportCandidate,
   type ParsedStatement,
 } from "@/lib/import-flow"
+import {
+  CATEGORY_RULES_KEY,
+  parseCategoryRules,
+} from "@/lib/recurrence"
 import { supabase } from "@/lib/supabase"
 
 const genericError = "Não foi possível concluir. Tente de novo."
@@ -182,10 +186,29 @@ export function ImportarPage({ userId }: { userId: string }) {
         }
         return
       }
+      // Category rules from recurrence suggestions: exact-description bulk
+      // apply scoped to this batch, so future imports land categorized.
+      // Best-effort — a rule pointing at a deleted category must never fail
+      // an import that already succeeded.
+      let ruled = 0
+      try {
+        for (const rule of parseCategoryRules(localStorage.getItem(CATEGORY_RULES_KEY))) {
+          const { data, error } = await supabase
+            .from("bank_transactions")
+            .update({ category_id: rule.categoryId })
+            .eq("import_batch_id", batch.id)
+            .eq("description", rule.description)
+            .select("id")
+          if (!error) ruled += (data ?? []).length
+        }
+      } catch {
+        // Network failure after a successful insert: keep the import result.
+      }
       const parts = [
         `${preview.toInsert.length} lançamento(s) importado(s).`,
         `${preview.skipped} ignorado(s) por duplicidade.`,
       ]
+      if (ruled > 0) parts.push(`${ruled} já categorizado(s) por regra.`)
       if (preview.parsed.errors.length > 0) {
         parts.push(`${preview.parsed.errors.length} linha(s) com erro de leitura.`)
       }

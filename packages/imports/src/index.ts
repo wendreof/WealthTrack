@@ -11,4 +11,12 @@ export {
   type PairableRow,
   type TransferPairMatch,
 } from "./pairing"
+export {
+  detectRecurring,
+  normalizeRecurrenceDescription,
+  RECURRENCE_MIN_MONTHS,
+  RECURRENCE_TOLERANCE,
+  type RecurrenceRow,
+  type RecurrenceSuggestion,
+} from "./recurrence"
 export type { ParseError, StatementTransaction } from "./types"
