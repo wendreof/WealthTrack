@@ -3,6 +3,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
 import { accumulateRateFactor, modifiedDietz, type IndexPoint } from "@wealthtrack/domain"
 import type Decimal from "decimal.js"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { NotificationControl } from "@/components/NotificationControl"
 import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
 import { ensureSeries } from "@/lib/bcb-series"
 import { genericError, loadCarteiraData, type CarteiraData } from "@/lib/carteira-data"
@@ -86,7 +87,7 @@ async function loadPerformance(
   return { rows, series }
 }
 
-export function DashboardPage() {
+export function DashboardPage({ userId }: { userId: string }) {
   const [data, setData] = useState<DashboardData | null>(null)
   const [extra, setExtra] = useState<PatrimonioExtra | null>(null)
   const [linked, setLinked] = useState<ReadonlySet<string>>(new Set())
@@ -339,9 +340,11 @@ export function DashboardPage() {
           <p className="hint mt-2">
             Valor de mercado quando há cotação manual; sem cotação, pelo custo investido.
           </p>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
       ) : null}
+
+      <NotificationControl userId={userId} />
     </div>
   )
 }

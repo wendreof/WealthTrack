@@ -28,6 +28,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest}"],
+        importScripts: ["/push-handlers.js"],
         navigateFallback: "index.html",
         runtimeCaching: [],
       },

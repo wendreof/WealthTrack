@@ -10,6 +10,8 @@ import { OperacoesPage } from "@/OperacoesPage"
 import { PatrimonioPage } from "@/PatrimonioPage"
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
+import { syncPushOnOpen } from "@/lib/push-subscribe"
+import { onPushSubscriptionChange } from "@/push-register"
 import { installUserInvalid } from "@/user-invalid"
 
 export function App() {
@@ -38,6 +40,16 @@ export function App() {
     if (session && path === "/entrar") window.location.replace("/")
     if (!session && path !== "/entrar") window.location.replace("/entrar")
   }, [ready, session])
+
+  useEffect(() => {
+    if (!session || !supabase) return
+    const client = supabase
+    const userId = session.user.id
+    void syncPushOnOpen(client, userId).catch(() => {})
+    return onPushSubscriptionChange(() => {
+      void syncPushOnOpen(client, userId).catch(() => {})
+    })
+  }, [session])
 
   if (!supabase) {
     return (
@@ -102,7 +114,7 @@ export function App() {
       ) : window.location.pathname.startsWith("/carteira/") ? (
         <CarteiraDetailPage assetId={window.location.pathname.slice("/carteira/".length)} />
       ) : (
-        <DashboardPage />
+        <DashboardPage userId={session.user.id} />
       )}
     </>
   )

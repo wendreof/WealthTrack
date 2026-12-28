@@ -58,7 +58,7 @@ async function getToken(envPrefix, label) {
     return token
   }
   const stamp = `${Date.now()}-${label.toLowerCase()}`
-  const token = await signUp(`rls-test-${stamp}@example.com`, "RlsCheck-2026!")
+  const token = await signUp(`rls-test-${stamp}@wealthtrack.dev`, "RlsCheck-2026!")
   if (!token) {
     throw new Error(
       `${label}: signup returned no session (email confirmation likely on).\nCreate two accounts in the app, then re-run with TEST_A_EMAIL/TEST_A_PASSWORD and TEST_B_EMAIL/TEST_B_PASSWORD set.`,
@@ -212,7 +212,35 @@ const batch = await rest(tokenA, "POST", "import_batches", {
 })
 const batchB = await rest(tokenB, "GET", `import_batches?id=eq.${batch.rows?.[0]?.id}&select=id`)
 
+// Phase 5 (#43): push subscriptions (endpoint is a credential) + alert rules —
+// owner-only RLS, one rule row per (user, type).
+const stamp5 = `${Date.now()}-p5`
+const sub = await rest(tokenA, "POST", "push_subscriptions", {
+  user_id: uidA,
+  endpoint: `https://push.example.com/${stamp5}`,
+  p256dh: "rls-p256dh",
+  auth: "rls-auth",
+})
+const subId = sub.rows?.[0]?.id
+if (!subId) throw new Error(`A push subscription insert failed: ${sub.status} ${JSON.stringify(sub.rows)}`)
+const subB = await rest(tokenB, "GET", `push_subscriptions?id=eq.${subId}&select=id`)
+const subUpdateB = await rest(tokenB, "PATCH", `push_subscriptions?id=eq.${subId}`, { p256dh: "pwned" })
+const subReadA = await rest(tokenA, "GET", `push_subscriptions?id=eq.${subId}&select=id`)
+
+const rule = await rest(tokenA, "POST", "alert_rules", {
+  user_id: uidA,
+  type: "stale_quote",
+  threshold: "30",
+})
+const ruleId = rule.rows?.[0]?.id
+if (!ruleId) throw new Error(`A alert_rules insert failed: ${rule.status} ${JSON.stringify(rule.rows)}`)
+const ruleB = await rest(tokenB, "GET", `alert_rules?id=eq.${ruleId}&select=id`)
+const ruleDup = await rest(tokenA, "POST", "alert_rules", { user_id: uidA, type: "stale_quote" })
+const ruleBadType = await rest(tokenA, "POST", "alert_rules", { user_id: uidA, type: "not_a_rule" })
+
 // Cleanup (after the outcomes above are captured).
+await rest(tokenA, "DELETE", `push_subscriptions?id=eq.${subId}`)
+await rest(tokenA, "DELETE", `alert_rules?id=eq.${ruleId}`)
 await rest(tokenA, "DELETE", `bank_transactions?account_id=eq.${acct4Id}`)
 await rest(tokenA, "DELETE", `import_batches?id=eq.${batch.rows?.[0]?.id}`)
 await rest(tokenA, "DELETE", `other_assets?id=eq.${otherAsset.rows?.[0]?.id}`)
@@ -245,6 +273,14 @@ const checks = [
   ["B cannot read A's liabilities", liabilityB.rows.length === 0],
   ["A can insert import_batches", batch.status === 201],
   ["B cannot read A's import_batches", batchB.rows.length === 0],
+  ["A can insert push_subscriptions", sub.status === 201],
+  ["B cannot read A's push subscription", subB.rows.length === 0],
+  ["B cannot update A's push subscription", subUpdateB.rows.length === 0],
+  ["A still reads own push subscription", subReadA.rows.length === 1],
+  ["A can insert alert_rules", rule.status === 201],
+  ["B cannot read A's alert rule", ruleB.rows.length === 0],
+  ["duplicate alert_rules (user, type) refused", ruleDup.status === 409],
+  ["invalid alert_rules type refused", [400, 403].includes(ruleBadType.status)],
 ]
 let failed = false
 for (const [name, ok] of checks) {

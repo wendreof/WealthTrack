@@ -79,6 +79,7 @@ export function toAssetPayload(values: AssetFormValues) {
     currency: values.currency.trim().toUpperCase(),
     price_mode: values.priceMode,
     manual_price: values.manualPrice ? values.manualPrice : null,
+    manual_price_at: values.manualPrice ? new Date().toISOString() : null,
     coingecko_id:
       values.assetClass === "crypto" && values.coingeckoId ? values.coingeckoId : null,
     indexer: values.assetClass === "fixed_income" ? (values.indexer ?? null) : null,
