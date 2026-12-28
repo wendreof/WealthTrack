@@ -11,6 +11,7 @@ import {
 } from "recharts"
 import { formatBRL } from "@/lib/asset-schema"
 import { genericError, loadCarteiraData } from "@/lib/carteira-data"
+import type { CategoryRow } from "@/lib/contas-data"
 import {
   computeComposition,
   computeEvolution,
@@ -18,8 +19,20 @@ import {
   type Composition,
   type EvolutionPoint,
 } from "@/lib/patrimonio"
-import { loadPatrimonioExtra } from "@/lib/patrimonio-data"
+import { loadCategories, loadPatrimonioExtra } from "@/lib/patrimonio-data"
 import { computeDashboard } from "@/lib/portfolio-view"
+import {
+  buildSuggestions,
+  CATEGORY_RULES_KEY,
+  parseCategoryRules,
+  parseDismissed,
+  RECURRENCE_DISMISS_KEY,
+  serializeCategoryRules,
+  serializeDismissed,
+  withRule,
+  type RecurrenceView,
+} from "@/lib/recurrence"
+import { supabase } from "@/lib/supabase"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 const SERIES_COLORS = {
@@ -32,6 +45,8 @@ interface PatrimonioView {
   composition: Composition
   evolution: EvolutionPoint[]
   hasEntries: boolean
+  suggestions: RecurrenceView[]
+  categories: CategoryRow[]
 }
 
 function chartValue(value: number): string {
@@ -41,10 +56,17 @@ function chartValue(value: number): string {
 export function PatrimonioPage() {
   const [view, setView] = useState<PatrimonioView | null>(null)
   const [message, setMessage] = useState("")
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set())
+  const [picked, setPicked] = useState<Record<string, string>>({})
+  const [status, setStatus] = useState("")
 
   useEffect(() => {
     void (async () => {
-      const [loaded, extra] = await Promise.all([loadCarteiraData(), loadPatrimonioExtra()])
+      const [loaded, extra, categories] = await Promise.all([
+        loadCarteiraData(),
+        loadPatrimonioExtra(),
+        loadCategories(),
+      ])
       if (!loaded || !extra) {
         setMessage(genericError)
         return
@@ -63,13 +85,63 @@ export function PatrimonioPage() {
         liabilities: extra.liabilities,
         linkedAccounts: linkedAccountIds(loaded.entries),
       }
+      setDismissed(parseDismissed(localStorage.getItem(RECURRENCE_DISMISS_KEY)))
       setView({
         composition: computeComposition({ investments: dash.patrimony, ...shared }),
         evolution: computeEvolution({ entries: loaded.entries, ...shared }),
         hasEntries: dash.hasEntries,
+        suggestions: buildSuggestions(extra.accounts, extra.recurrenceRows),
+        categories: categories ?? [],
       })
     })()
   }, [])
+
+  function dismissSuggestion(suggestion: RecurrenceView) {
+    const next = new Set(dismissed)
+    next.add(suggestion.key)
+    setDismissed(next)
+    localStorage.setItem(RECURRENCE_DISMISS_KEY, serializeDismissed(next))
+    setStatus("Sugestão dispensada.")
+  }
+
+  async function createRule(suggestion: RecurrenceView) {
+    const categoryId = picked[suggestion.key]
+    if (!supabase) return
+    if (!categoryId) {
+      setStatus("Escolha uma categoria antes de criar a regra.")
+      return
+    }
+    let applied = 0
+    for (const description of suggestion.descriptions) {
+      // Paired transfers stay out: their category is locked to kind=transfer
+      // by the DB trigger, and they are transfers, not subscriptions.
+      const { data, error } = await supabase
+        .from("bank_transactions")
+        .update({ category_id: categoryId })
+        .eq("description", description)
+        .is("transfer_pair_id", null)
+        .select("id")
+      if (error) {
+        setStatus("Não foi possível criar a regra. Tente novamente.")
+        return
+      }
+      applied += (data ?? []).length
+    }
+    let rules = parseCategoryRules(localStorage.getItem(CATEGORY_RULES_KEY))
+    for (const description of suggestion.descriptions) {
+      rules = withRule(rules, { description, categoryId })
+    }
+    localStorage.setItem(CATEGORY_RULES_KEY, serializeCategoryRules(rules))
+    const next = new Set(dismissed)
+    next.add(suggestion.key)
+    setDismissed(next)
+    localStorage.setItem(RECURRENCE_DISMISS_KEY, serializeDismissed(next))
+    setStatus(
+      applied > 0
+        ? `Regra criada e aplicada a ${applied} lançamento(s).`
+        : "Regra criada. Nenhum lançamento existente com esta descrição.",
+    )
+  }
 
   if (message) {
     return (
@@ -89,7 +161,9 @@ export function PatrimonioPage() {
     )
   }
 
-  const { composition: c, evolution, hasEntries } = view
+  const { composition: c, evolution, hasEntries, suggestions, categories } = view
+  const visibleSuggestions = suggestions.filter((s) => !dismissed.has(s.key))
+  const ruleCategories = categories.filter((cat) => cat.kind !== "transfer")
   const nothingYet =
     !hasEntries && !c.hasBank && !c.hasOther && !c.hasLiabilities
 
@@ -184,6 +258,82 @@ export function PatrimonioPage() {
           </p>
         </CardContent>
       </Card>
+
+      {visibleSuggestions.length > 0 ? (
+        <Card aria-labelledby="recorrencia-title">
+          <CardHeader>
+            <CardTitle id="recorrencia-title">Gastos recorrentes prováveis</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            {status ? (
+              <p role="status" className="hint">
+                {status}
+              </p>
+            ) : null}
+            <ul className="grid gap-4">
+              {visibleSuggestions.map((suggestion) => (
+                <li key={suggestion.key} className="grid gap-2 border-b border-border/60 pb-4 last:border-b-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="font-medium">{suggestion.description}</span>
+                    <span className="whitespace-nowrap">{formatBRL(suggestion.typicalAmount)}</span>
+                  </div>
+                  <p className="hint">
+                    {suggestion.months} meses consecutivos · {suggestion.accountNames.join(", ")}
+                  </p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="grid gap-1">
+                      <label
+                        htmlFor={`recurrence-category-${suggestion.key}`}
+                        className="hint text-xs"
+                      >
+                        Categoria
+                      </label>
+                      <select
+                        id={`recurrence-category-${suggestion.key}`}
+                        className="rounded-md border border-border bg-background px-2 py-2 text-sm"
+                        value={picked[suggestion.key] ?? ""}
+                        onChange={(event) =>
+                          setPicked((prev) => ({
+                            ...prev,
+                            [suggestion.key]: event.target.value,
+                          }))
+                        }
+                      >
+                        <option value="" disabled>
+                          Escolha uma categoria…
+                        </option>
+                        {ruleCategories.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"
+                      onClick={() => void createRule(suggestion)}
+                    >
+                      Criar regra
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-md border border-border px-3 py-2 text-sm"
+                      onClick={() => dismissSuggestion(suggestion)}
+                    >
+                      Dispensar
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="hint">
+              Sugestão apenas: nada é lançado automaticamente. A regra aplica a categoria a
+              lançamentos com esta descrição exata, agora e em importações futuras.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card aria-labelledby="evolucao-title">
         <CardHeader>
