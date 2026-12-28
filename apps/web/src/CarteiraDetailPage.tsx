@@ -170,7 +170,7 @@ export function CarteiraDetailPage({ assetId }: { assetId: string }) {
           </p>
           <p>
             <span className="text-muted-foreground">Participação:</span>{" "}
-            {row.weight ? `${row.weight.toFixed(1).replace(".", ",")}%` : "—"}
+            {row.weight !== null ? `${row.weight.toFixed(1).replace(".", ",")}%` : "—"}
           </p>
         </CardContent>
       </Card>

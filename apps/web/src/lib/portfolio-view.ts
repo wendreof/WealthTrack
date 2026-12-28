@@ -8,6 +8,7 @@ import {
 } from "@wealthtrack/domain"
 import Decimal from "decimal.js"
 import { isQuoteStale, type CachedQuote } from "@/lib/quotes-core"
+import { weightPercent } from "@/lib/weights"
 
 export interface AssetRow {
   id: string
@@ -70,7 +71,7 @@ export interface CarteiraRow {
   realizedProfit: Decimal
   marketValue: Decimal | null
   result: Decimal
-  weight: Decimal | null
+  weight: number | null
   /** Market quote actually used (price_mode=market), or null when manual/unpriced. */
   quote: CachedQuote | null
   /** True when a calculated (accrued) value was computed for this row. */
@@ -146,7 +147,7 @@ export function computeCarteira(
       realizedProfit,
       marketValue,
       result,
-      weight: null as Decimal | null,
+      weight: null as number | null,
       quote,
       accrued: accrued !== null,
       accrualIncomplete,
@@ -155,11 +156,9 @@ export function computeCarteira(
   })
 
   const totalMarket = rows.reduce((sum, r) => (r.marketValue ? sum.plus(r.marketValue) : sum), new Decimal(0))
+  const totalMarketStr = totalMarket.toString()
   for (const r of rows) {
-    r.weight =
-      r.marketValue && totalMarket.greaterThan(0)
-        ? r.marketValue.div(totalMarket).times(100)
-        : null
+    r.weight = r.marketValue ? weightPercent(r.marketValue.toString(), totalMarketStr) : null
   }
 
   return rows
