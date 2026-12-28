@@ -70,7 +70,7 @@ export function CarteiraTable({ rows }: { rows: CarteiraRow[] }) {
               </td>
               <td className="py-2 pr-3 text-right whitespace-nowrap">{formatBRL(r.result.toString())}</td>
               <td className="py-2 text-right whitespace-nowrap">
-                {r.weight ? `${r.weight.toFixed(1).replace(".", ",")}%` : "—"}
+                {r.weight !== null ? `${r.weight.toFixed(1).replace(".", ",")}%` : "—"}
               </td>
             </tr>
           ))}
