@@ -1,0 +1,38 @@
+name: daily-push
+
+# Phase 5 (#45): once per day at 09:00 America/Sao_Paulo (BRT is UTC-3 with no
+# DST since 2019, so 09:00 local = 12:00 UTC), ask the push Edge Function to
+# evaluate alert rules and send one aggregated notification per user. The cron
+# schedule is the only quota guard; the function runs whenever it is invoked.
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    env:
+      # `secrets` is not accessible inside step `if` expressions; map once here.
+      HAS_SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET_KEY != '' }}
+    steps:
+      - name: Warn when the Supabase secret is not configured
+        if: ${{ !env.HAS_SUPABASE_SECRET }}
+        run: echo "::warning::SUPABASE_SECRET_KEY secret not set; skipping daily push. Add the project secret key (sb_secret_... or legacy service_role) as a repository secret."
+      - name: Evaluate alerts and send the daily push
+        if: ${{ env.HAS_SUPABASE_SECRET }}
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          status=$(curl -sS -o /tmp/push-response.json -w "%{http_code}" \
+            -X POST "https://uubmlbtvsqjxmapaihju.supabase.co/functions/v1/push" \
+            -H "apikey: ${SUPABASE_SECRET_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP ${status}"
+          cat /tmp/push-response.json
+          echo
+          if [ "${status}" -lt 200 ] || [ "${status}" -ge 300 ]; then exit 1; fi

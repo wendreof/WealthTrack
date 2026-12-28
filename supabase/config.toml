@@ -45,3 +45,5 @@ verify_jwt = true
 [functions.quotes-daily]
 verify_jwt = false
 
+[functions.push]
+verify_jwt = false

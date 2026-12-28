@@ -1,8 +1,8 @@
-export { parseAmount } from "./amounts"
-export { decodeStatement, type StatementEncoding } from "./decode"
-export { parseCsv, type CsvColumnMap, type CsvResult } from "./csv"
-export { parseOfx, type OfxResult } from "./ofx"
-export { contentImportHash, fitidImportHash, sha256Hex } from "./hash"
+export { parseAmount } from "./amounts.ts"
+export { decodeStatement, type StatementEncoding } from "./decode.ts"
+export { parseCsv, type CsvColumnMap, type CsvResult } from "./csv.ts"
+export { parseOfx, type OfxResult } from "./ofx.ts"
+export { contentImportHash, fitidImportHash, sha256Hex } from "./hash.ts"
 export {
   findTransferPairs,
   isTransferLike,
@@ -10,7 +10,7 @@ export {
   type IncomeExpense,
   type PairableRow,
   type TransferPairMatch,
-} from "./pairing"
+} from "./pairing.ts"
 export {
   detectRecurring,
   normalizeRecurrenceDescription,
@@ -18,5 +18,5 @@ export {
   RECURRENCE_TOLERANCE,
   type RecurrenceRow,
   type RecurrenceSuggestion,
-} from "./recurrence"
-export type { ParseError, StatementTransaction } from "./types"
+} from "./recurrence.ts"
+export type { ParseError, StatementTransaction } from "./types.ts"

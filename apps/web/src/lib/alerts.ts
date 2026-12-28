@@ -1,4 +1,4 @@
-import { weightPercent } from "./weights"
+import { weightPercent } from "./weights.ts"
 
 export type AlertType = "daily_summary" | "stale_quote" | "concentration" | "due_soon"
 

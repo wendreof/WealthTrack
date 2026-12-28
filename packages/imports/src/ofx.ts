@@ -1,5 +1,5 @@
-import { parseAmount } from "./amounts"
-import type { ParseError, StatementTransaction } from "./types"
+import { parseAmount } from "./amounts.ts"
+import type { ParseError, StatementTransaction } from "./types.ts"
 
 export interface OfxResult {
   ok: boolean

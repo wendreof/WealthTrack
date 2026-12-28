@@ -6,18 +6,18 @@ export {
   type EntryType,
   type LedgerEntryInput,
   type PortfolioResult,
-} from "./portfolio"
+} from "./portfolio.ts"
 export {
   accumulateRateFactor,
   modifiedDietz,
   type AccumulatedFactor,
   type DietzResult,
   type IndexPoint,
-} from "./performance"
+} from "./performance.ts"
 export {
   accruedValue,
   type AccrualParams,
   type AccrualSeries,
   type AccruedValue,
   type FixedIncomeIndexer,
-} from "./accrual"
+} from "./accrual.ts"
