@@ -20,15 +20,15 @@ function rule(overrides: Partial<AlertRuleInput> = {}): AlertRuleInput {
 
 describe("isJobAuthorized", () => {
   it("accepts a presented key that matches an expected secret", () => {
-    expect(isJobAuthorized("sb_secret_abc", ["other", "sb_secret_abc"])).toBe(true)
+    expect(isJobAuthorized("job_secret_abc", ["other", "job_secret_abc"])).toBe(true)
   })
 
   it("rejects an empty presented key", () => {
-    expect(isJobAuthorized("", ["sb_secret_abc"])).toBe(false)
+    expect(isJobAuthorized("", ["job_secret_abc"])).toBe(false)
   })
 
   it("rejects a key that is not in the expected list", () => {
-    expect(isJobAuthorized("sb_secret_nope", ["sb_secret_abc"])).toBe(false)
+    expect(isJobAuthorized("job_secret_nope", ["job_secret_abc"])).toBe(false)
   })
 })
 
