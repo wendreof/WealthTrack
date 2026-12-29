@@ -12,6 +12,14 @@ import {
 } from "@/lib/assistant-questions"
 import { ensureSeries } from "@/lib/bcb-series"
 import { genericError, loadCarteiraData } from "@/lib/carteira-data"
+import {
+  askOllama,
+  OLLAMA_CORS_HINT,
+  OLLAMA_STORAGE_KEY,
+  ollamaFailureMessage,
+  resolvePanel,
+  type ModelSlot,
+} from "@/lib/ollama"
 import { computeComposition, linkedAccountIds } from "@/lib/patrimonio"
 import { loadCategories, loadPatrimonioExtra } from "@/lib/patrimonio-data"
 import {
@@ -41,7 +49,18 @@ export function AssistentePage() {
   const [message, setMessage] = useState("")
   const [answers, setAnswers] = useState<Answer[] | null>(null)
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const [ollamaEnabled, setOllamaEnabled] = useState(
+    () => localStorage.getItem(OLLAMA_STORAGE_KEY) === "1",
+  )
+  const [modelSlots, setModelSlots] = useState<Record<string, ModelSlot>>({})
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const startedRef = useRef<Set<string>>(new Set())
+  const controllerRef = useRef<AbortController | null>(null)
+  const modelSlotsRef = useRef<Record<string, ModelSlot>>({})
+  const updateSlot = (id: string, slot: ModelSlot) => {
+    modelSlotsRef.current = { ...modelSlotsRef.current, [id]: slot }
+    setModelSlots(modelSlotsRef.current)
+  }
 
   useEffect(() => {
     void (async () => {
@@ -129,6 +148,46 @@ export function AssistentePage() {
     tabRefs.current[selectedIndex]?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [selectedIndex])
 
+  useEffect(() => {
+    if (!ollamaEnabled || !answers) return
+    const question = QUESTIONS[selectedIndex]
+    const computed = answers[selectedIndex]
+    if (computed.state === "missing") return
+    const started = startedRef.current
+    if (started.has(question.id)) return
+    if (modelSlotsRef.current[question.id]?.text) return
+    started.add(question.id)
+    const controller = new AbortController()
+    controllerRef.current = controller
+    updateSlot(question.id, { pending: true })
+    void (async () => {
+      const result = await askOllama(question.prompt, computed.text, controller.signal)
+      if (controller.signal.aborted) {
+        started.delete(question.id)
+        if (modelSlotsRef.current[question.id]?.pending) updateSlot(question.id, {})
+        return
+      }
+      updateSlot(
+        question.id,
+        result.ok ? { text: result.text } : { error: ollamaFailureMessage(result.reason) },
+      )
+    })()
+    return () => {
+      controller.abort()
+      started.delete(question.id)
+    }
+  }, [selectedIndex, ollamaEnabled, answers])
+
+  const toggleOllama = (on: boolean) => {
+    setOllamaEnabled(on)
+    if (on) localStorage.setItem(OLLAMA_STORAGE_KEY, "1")
+    else localStorage.removeItem(OLLAMA_STORAGE_KEY)
+    controllerRef.current?.abort()
+    startedRef.current.clear()
+    modelSlotsRef.current = {}
+    setModelSlots({})
+  }
+
   if (message) {
     return (
       <main className="mx-auto w-full max-w-4xl p-4">
@@ -149,6 +208,7 @@ export function AssistentePage() {
 
   const selected = QUESTIONS[selectedIndex]
   const answer = answers[selectedIndex]
+  const panel = resolvePanel(ollamaEnabled, answer.state === "missing", modelSlots[selected.id])
 
   const moveFocus = (next: number) => {
     setSelectedIndex(next)
@@ -161,6 +221,20 @@ export function AssistentePage() {
       <p className="text-sm text-muted-foreground">
         Perguntas fechadas respondidas com os dados da sua carteira e dos seus extratos.
       </p>
+      <div className="rounded-lg border border-border p-4">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={ollamaEnabled}
+            onChange={(e) => toggleOllama(e.target.checked)}
+            aria-describedby="ollama-hint"
+          />
+          Usar o modelo local (Ollama) para redigir as respostas
+        </label>
+        <p id="ollama-hint" className="mt-2 text-xs text-muted-foreground">
+          {OLLAMA_CORS_HINT}
+        </p>
+      </div>
       <div className="flex flex-col gap-3">
         <div
           role="tablist"
@@ -202,15 +276,38 @@ export function AssistentePage() {
           className="rounded-lg border border-border p-4"
         >
           <h2 className="text-base font-semibold">{selected.prompt}</h2>
-          <p
-            className={
-              answer.state === "missing"
-                ? "mt-2 text-sm text-muted-foreground"
-                : "mt-2 whitespace-pre-line text-sm"
-            }
-          >
-            {answer.text}
-          </p>
+          {panel.source === "model" ? (
+            <>
+              <p role="status" className="mt-2 text-xs text-muted-foreground">
+                {panel.notice}
+              </p>
+              <p className="mt-2 whitespace-pre-line text-sm">
+                {modelSlots[selected.id].text ?? ""}
+              </p>
+            </>
+          ) : (
+            <>
+              {panel.source === "pending" && (
+                <p role="status" className="mt-2 text-xs text-muted-foreground">
+                  {panel.notice}
+                </p>
+              )}
+              {panel.source === "error" && (
+                <p role="alert" className="mt-2 text-sm">
+                  {panel.notice}
+                </p>
+              )}
+              <p
+                className={
+                  answer.state === "missing"
+                    ? "mt-2 text-sm text-muted-foreground"
+                    : "mt-2 whitespace-pre-line text-sm"
+                }
+              >
+                {answer.text}
+              </p>
+            </>
+          )}
         </div>
       </div>
     </div>
