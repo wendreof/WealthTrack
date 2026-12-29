@@ -68,7 +68,16 @@ jobs:
           cp -r ../apps/web/playwright-report "$RUN_ID/" 2>/dev/null || true
           git add .
           git -c user.name="github-actions" -c user.email="actions@github.com" commit -m "Playwright evidence run $RUN_ID" --allow-empty
-          git push -f origin evidence
+          attempt=0
+          until git push -f origin evidence; do
+            attempt=$((attempt + 1))
+            if [ "$attempt" -ge 3 ]; then
+              echo "evidence push failed after $attempt attempts"
+              exit 1
+            fi
+            echo "evidence ref locked (attempt $attempt); retrying in 5s"
+            sleep 5
+          done
       - name: Attach evidence to PR
         if: always() && github.event_name == 'pull_request'
         env:
