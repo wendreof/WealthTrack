@@ -7,14 +7,14 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   outputDir: "test-results",
   use: {
-    baseURL: "http://localhost:4173",
+    baseURL: "http://localhost:4174",
     trace: "retain-on-failure",
     screenshot: "on",
     video: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm build && pnpm preview --port 4173 --strictPort",
-    url: "http://localhost:4173",
+    command: "pnpm build && pnpm preview --port 4174 --strictPort",
+    url: "http://localhost:4174",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

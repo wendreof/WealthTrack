@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { Session } from "@supabase/supabase-js"
 import { AuthScreen } from "@/AuthScreen"
+import { AssistentePage } from "@/AssistentePage"
 import { CarteiraDetailPage } from "@/CarteiraDetailPage"
 import { CarteiraPage } from "@/CarteiraPage"
 import { ContaDetailPage, ContasPage } from "@/ContasPage"
@@ -86,6 +87,7 @@ export function App() {
           {navLink("/contas", "Contas")}
           {navLink("/patrimonio", "Patrimônio")}
           {navLink("/operacoes", "Operações")}
+          {navLink("/assistente", "Assistente")}
           {navLink("/importar", "Importar")}
           <span className="hidden text-sm text-muted-foreground sm:inline">{session.user.email}</span>
           <Button
@@ -109,6 +111,8 @@ export function App() {
         <ContaDetailPage accountId={window.location.pathname.slice("/contas/".length)} />
       ) : window.location.pathname === "/patrimonio" ? (
         <PatrimonioPage />
+      ) : window.location.pathname === "/assistente" ? (
+        <AssistentePage />
       ) : window.location.pathname === "/carteira" ? (
         <CarteiraPage userId={session.user.id} />
       ) : window.location.pathname.startsWith("/carteira/") ? (
