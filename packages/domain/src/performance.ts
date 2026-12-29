@@ -1,5 +1,5 @@
 import Decimal from "decimal.js"
-import { computePortfolio, type DecimalInput, type LedgerEntryInput } from "./portfolio"
+import { computePortfolio, type DecimalInput, type LedgerEntryInput } from "./portfolio.ts"
 
 function dec(value: DecimalInput | undefined): Decimal {
   return value === undefined ? new Decimal(0) : new Decimal(value)

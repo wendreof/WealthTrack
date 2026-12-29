@@ -3,8 +3,8 @@ import {
   accumulateRateFactor,
   parseDay,
   type IndexPoint,
-} from "./performance"
-import { computePortfolio, type DecimalInput, type LedgerEntryInput } from "./portfolio"
+} from "./performance.ts"
+import { computePortfolio, type DecimalInput, type LedgerEntryInput } from "./portfolio.ts"
 
 export type FixedIncomeIndexer = "cdi" | "ipca" | "fixed" | "selic"
 

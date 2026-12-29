@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "decimal.js": "npm:decimal.js@^10.6.0",
+    "@wealthtrack/domain": "../../../packages/domain/src/index.ts",
+    "@wealthtrack/imports": "../../../packages/imports/src/index.ts",
+    "@/lib/quotes-core": "../../../apps/web/src/lib/quotes-core.ts",
+    "@/lib/weights": "../../../apps/web/src/lib/weights.ts",
+    "@/lib/portfolio-view": "../../../apps/web/src/lib/portfolio-view.ts"
+  }
+}
