@@ -222,7 +222,10 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405)
 
   const presented = req.headers.get("apikey") ?? ""
-  if (!isJobAuthorized(presented, expectedSecrets())) {
+  const accepted = expectedSecrets()
+  const jobSecret = Deno.env.get("PUSH_JOB_SECRET") ?? ""
+  if (jobSecret.length > 0) accepted.push(jobSecret)
+  if (!isJobAuthorized(presented, accepted)) {
     return json({ error: "unauthorized" }, 401)
   }
 
