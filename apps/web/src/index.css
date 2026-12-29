@@ -15,6 +15,7 @@
   --border: oklch(0.34 0 0);
   --input: oklch(0.4 0 0);
   --ring: oklch(0.72 0.17 145);
+  --destructive: oklch(0.7 0.17 25);
   --radius: 0.5rem;
 }
 
@@ -30,6 +31,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
   --radius-lg: var(--radius);
 }
 

@@ -238,6 +238,140 @@ const ruleB = await rest(tokenB, "GET", `alert_rules?id=eq.${ruleId}&select=id`)
 const ruleDup = await rest(tokenA, "POST", "alert_rules", { user_id: uidA, type: "stale_quote" })
 const ruleBadType = await rest(tokenA, "POST", "alert_rules", { user_id: uidA, type: "not_a_rule" })
 
+// Phase 5 (#49): LGPD account deletion — seed a throwaway user across every
+// personal table, run rpc/delete_account, then prove zero residue: the stale
+// JWT reads nothing, cannot recreate rows under the old user id, and the
+// password no longer signs in. Signup needs a session; if hosted email
+// confirmation blocks it, set TEST_C_EMAIL/TEST_C_PASSWORD (recreate that
+// account before each run — this section deletes it).
+const cEmail = process.env.TEST_C_EMAIL || `rls-test-${Date.now()}-c@wealthtrack.dev`
+const cPassword = process.env.TEST_C_PASSWORD || "RlsCheck-2026!"
+let tokenC
+if (process.env.TEST_C_EMAIL) {
+  tokenC = await auth(cEmail, cPassword)
+  if (!tokenC) {
+    throw new Error("C: env credentials rejected — recreate the TEST_C account, it is deleted by this check")
+  }
+} else {
+  tokenC = await signUp(cEmail, cPassword)
+  if (!tokenC) {
+    throw new Error(
+      "C: signup returned no session (email confirmation likely on).\nCreate an account in the app, then re-run with TEST_C_EMAIL/TEST_C_PASSWORD set.",
+    )
+  }
+}
+const uidC = uid(tokenC)
+
+const personalTables = [
+  "profiles",
+  "accounts",
+  "assets",
+  "ledger_entries",
+  "categories",
+  "bank_transactions",
+  "import_batches",
+  "other_assets",
+  "liabilities",
+  "push_subscriptions",
+  "alert_rules",
+]
+
+const acctC = await rest(tokenC, "POST", "accounts", { name: "RLS delete (me)", type: "bank", user_id: uidC })
+const acctCId = acctC.rows?.[0]?.id
+if (!acctCId) throw new Error(`C account insert failed: ${acctC.status} ${JSON.stringify(acctC.rows)}`)
+
+const assetC = await rest(tokenC, "POST", "assets", { name: "RLS delete asset", asset_class: "other", user_id: uidC })
+const assetCId = assetC.rows?.[0]?.id
+if (!assetCId) throw new Error(`C asset insert failed: ${assetC.status} ${JSON.stringify(assetC.rows)}`)
+
+const ledgerC = await rest(tokenC, "POST", "ledger_entries", {
+  user_id: uidC,
+  asset_id: assetCId,
+  account_id: acctCId,
+  entry_type: "buy",
+  quantity: "1",
+  unit_price: "10.00",
+  occurred_on: "2026-12-01",
+})
+const ledgerCId = ledgerC.rows?.[0]?.id
+if (!ledgerCId) throw new Error(`C ledger insert failed: ${ledgerC.status} ${JSON.stringify(ledgerC.rows)}`)
+
+const catC = await rest(tokenC, "POST", "categories", { name: `RLS delete cat ${Date.now()}`, kind: "expense", user_id: uidC })
+const catCId = catC.rows?.[0]?.id
+if (!catCId) throw new Error(`C category insert failed: ${catC.status} ${JSON.stringify(catC.rows)}`)
+
+const txC = await rest(tokenC, "POST", "bank_transactions", {
+  user_id: uidC,
+  account_id: acctCId,
+  posted_date: "2026-12-01",
+  amount: "-1.00",
+  description: "RLS delete",
+  category_id: catCId,
+  import_hash: `rls-del-${Date.now()}`,
+})
+const txCId = txC.rows?.[0]?.id
+if (!txCId) throw new Error(`C bank transaction insert failed: ${txC.status} ${JSON.stringify(txC.rows)}`)
+
+const batchC = await rest(tokenC, "POST", "import_batches", {
+  user_id: uidC,
+  account_id: acctCId,
+  format: "csv",
+  file_name: "rls-delete.csv",
+  file_hash: `rls-del-file-${Date.now()}`,
+  total_rows: 1,
+  imported_rows: 1,
+})
+const batchCId = batchC.rows?.[0]?.id
+if (!batchCId) throw new Error(`C import batch insert failed: ${batchC.status} ${JSON.stringify(batchC.rows)}`)
+
+const otherC = await rest(tokenC, "POST", "other_assets", { user_id: uidC, name: "RLS delete other", value: "1.00", kind: "other" })
+const otherCId = otherC.rows?.[0]?.id
+if (!otherCId) throw new Error(`C other asset insert failed: ${otherC.status} ${JSON.stringify(otherC.rows)}`)
+
+const liabC = await rest(tokenC, "POST", "liabilities", { user_id: uidC, name: "RLS delete liability", principal: "1.00", kind: "loan" })
+const liabCId = liabC.rows?.[0]?.id
+if (!liabCId) throw new Error(`C liability insert failed: ${liabC.status} ${JSON.stringify(liabC.rows)}`)
+
+const subC = await rest(tokenC, "POST", "push_subscriptions", {
+  user_id: uidC,
+  endpoint: `https://push.example.com/del-${Date.now()}`,
+  p256dh: "del-p256dh",
+  auth: "del-auth",
+})
+const subCId = subC.rows?.[0]?.id
+if (!subCId) throw new Error(`C push subscription insert failed: ${subC.status} ${JSON.stringify(subC.rows)}`)
+
+const ruleC = await rest(tokenC, "POST", "alert_rules", { user_id: uidC, type: "stale_quote", threshold: "30" })
+const ruleCId = ruleC.rows?.[0]?.id
+if (!ruleCId) throw new Error(`C alert rule insert failed: ${ruleC.status} ${JSON.stringify(ruleC.rows)}`)
+
+const deletionChecks = []
+for (const table of personalTables) {
+  const before = await rest(tokenC, "GET", `${table}?select=user_id&user_id=eq.${uidC}`)
+  deletionChecks.push([`seeded: ${table} has rows for the doomed user`, before.status === 200 && before.rows.length >= 1])
+}
+
+const rpcAnon = await fetch(`${url}/rest/v1/rpc/delete_account`, {
+  method: "POST",
+  headers: { apikey: anon, "Content-Type": "application/json" },
+  body: "{}",
+})
+deletionChecks.push(["anon cannot execute delete_account", [401, 403].includes(rpcAnon.status)])
+
+const deleteRpc = await rest(tokenC, "POST", "rpc/delete_account", {})
+deletionChecks.push(["delete_account rpc succeeds", [200, 204].includes(deleteRpc.status)])
+
+for (const table of personalTables) {
+  const after = await rest(tokenC, "GET", `${table}?select=user_id&user_id=eq.${uidC}`)
+  deletionChecks.push([`deleted: ${table} has zero residue rows`, after.status === 200 && after.rows.length === 0])
+}
+
+const ghost = await rest(tokenC, "POST", "accounts", { name: "ghost", user_id: uidC })
+deletionChecks.push(["stale JWT cannot recreate rows under the old user id", ghost.status >= 400])
+
+const loginAfter = await auth(cEmail, cPassword)
+deletionChecks.push(["deleted account can no longer sign in", loginAfter === null])
+
 // Cleanup (after the outcomes above are captured).
 await rest(tokenA, "DELETE", `push_subscriptions?id=eq.${subId}`)
 await rest(tokenA, "DELETE", `alert_rules?id=eq.${ruleId}`)
@@ -281,6 +415,7 @@ const checks = [
   ["B cannot read A's alert rule", ruleB.rows.length === 0],
   ["duplicate alert_rules (user, type) refused", ruleDup.status === 409],
   ["invalid alert_rules type refused", [400, 403].includes(ruleBadType.status)],
+  ...deletionChecks,
 ]
 let failed = false
 for (const [name, ok] of checks) {

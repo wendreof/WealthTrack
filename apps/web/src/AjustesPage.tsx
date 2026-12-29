@@ -13,6 +13,7 @@ import {
   type AlertRuleRow,
   type ThresholdAlertType,
 } from "@/lib/alert-rules"
+import { isDeleteConfirmed } from "@/lib/delete-account"
 import { fetchExportPayload } from "@/lib/export-data"
 import { MONTHLY_CAP } from "@/lib/quotes-core"
 import { supabase } from "@/lib/supabase"
@@ -86,6 +87,8 @@ export function AjustesPage({ userId }: { userId: string }) {
   const [exportState, setExportState] = useState<"idle" | "working" | "done" | "error">("idle")
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle")
   const [thresholdErrors, setThresholdErrors] = useState<Partial<Record<ThresholdAlertType, boolean>>>({})
+  const [deleteState, setDeleteState] = useState<"idle" | "working" | "error">("idle")
+  const [deleteInvalid, setDeleteInvalid] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -190,6 +193,29 @@ export function AjustesPage({ userId }: { userId: string }) {
 
   function clearThresholdError(type: ThresholdAlertType) {
     setThresholdErrors((current) => (current[type] ? { ...current, [type]: false } : current))
+  }
+
+  async function submitDelete(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const typed = String(new FormData(form).get("confirm") ?? "")
+    if (!isDeleteConfirmed(typed)) {
+      setDeleteInvalid(true)
+      form.querySelector<HTMLInputElement>(`[name="confirm"]`)?.focus()
+      return
+    }
+    setDeleteInvalid(false)
+    setDeleteState("working")
+    if (!supabase) {
+      setDeleteState("error")
+      return
+    }
+    const { error } = await supabase.rpc("delete_account")
+    if (error) {
+      setDeleteState("error")
+      return
+    }
+    await supabase.auth.signOut()
   }
 
   const latestUsage = new Map<string, UsageRow>()
@@ -365,6 +391,67 @@ export function AjustesPage({ userId }: { userId: string }) {
               </div>
             </form>
           )}
+        </CardContent>
+      </Card>
+
+      <Card className="border-destructive/50">
+        <CardHeader className="pb-2">
+          <CardTitle id="excluir-title" className="text-sm font-medium text-destructive">
+            Excluir conta
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form
+            aria-labelledby="excluir-title"
+            className="grid gap-4 text-sm"
+            onSubmit={(event) => void submitDelete(event)}
+          >
+            <p className="text-muted-foreground">
+              Apaga permanentemente a conta e todos os dados: perfis, contas, ativos, lançamentos,
+              categorias, extratos, importações, outros bens, dívidas, alertas e inscrições de
+              notificação. Esta ação não pode ser desfeita.
+            </p>
+            <div className="grid gap-1">
+              <label htmlFor="delete-confirm">
+                Digite <strong>EXCLUIR</strong> para confirmar
+              </label>
+              <Input
+                id="delete-confirm"
+                name="confirm"
+                type="text"
+                autoComplete="off"
+                className="w-40"
+                aria-describedby={deleteInvalid ? "delete-hint delete-error" : "delete-hint"}
+                aria-invalid={deleteInvalid ? "true" : undefined}
+                onChange={() => setDeleteInvalid(false)}
+              />
+              <span id="delete-hint" className="hint">
+                A exclusão é imediata e irreversível.
+              </span>
+              {deleteInvalid ? (
+                <p id="delete-error" role="alert" className="text-sm">
+                  Digite EXCLUIR exatamente para confirmar.
+                </p>
+              ) : null}
+            </div>
+            <div className="grid gap-2">
+              <div>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={deleteState === "working"}
+                  className="border-destructive/60 text-destructive hover:bg-destructive/10"
+                >
+                  {deleteState === "working" ? "Excluindo…" : "Excluir conta"}
+                </Button>
+              </div>
+              {deleteState === "error" ? (
+                <p role="alert" className="text-sm">
+                  Não foi possível excluir a conta. Tente novamente.
+                </p>
+              ) : null}
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>
