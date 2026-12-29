@@ -77,7 +77,7 @@ function dayDiff(from: string, to: string): number {
   return Math.round((b - a) / 86_400_000)
 }
 
-function thresholdOf(
+export function thresholdOf(
   rule: AlertRuleInput | undefined,
   type: Exclude<AlertType, "daily_summary">,
 ): number {

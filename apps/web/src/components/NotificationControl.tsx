@@ -72,8 +72,9 @@ export function NotificationControl({ userId }: { userId: string }) {
       <CardContent className="grid gap-2 text-sm">
         {state === "unsupported" ? (
           <p className="text-muted-foreground">
-            Este navegador não suporta notificações. Os alertas continuam disponíveis dentro do
-            aplicativo.
+            Este navegador não suporta notificações. No iPhone, adicione o app à Tela de Início pelo
+            Safari (Compartilhar → Adicionar à Tela de Início) com iOS 16.4 ou mais recente. Os
+            alertas continuam disponíveis dentro do aplicativo.
           </p>
         ) : state === "denied" ? (
           <p className="text-muted-foreground">

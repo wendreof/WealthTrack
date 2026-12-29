@@ -24,6 +24,11 @@ test.describe("unauthenticated access", () => {
     await expect(page).toHaveURL(/\/entrar$/)
   })
 
+  test("settings redirects to login", async ({ page }) => {
+    await page.goto("/ajustes")
+    await expect(page).toHaveURL(/\/entrar$/)
+  })
+
   test("asset detail redirects to login", async ({ page }) => {
     await page.goto("/carteira/00000000-0000-0000-0000-000000000000")
     await expect(page).toHaveURL(/\/entrar$/)
