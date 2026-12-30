@@ -4,6 +4,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # typescript-eslint supports typescript >=4.8.4 <6.1.0 (checked at 8.79.0);
+    # skip 6.1+/7.x until its peer range moves. Patches (~6.0.x) still flow.
+    ignore:
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
     groups:
       npm:
         patterns:
