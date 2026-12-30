@@ -96,7 +96,7 @@ jobs:
           gh pr comment ${{ github.event.pull_request.number }} --repo "$REPO" --body "## Playwright evidence
           Run: ${SERVER_URL}/${REPO}/actions/runs/${RUN_ID} (artifact: playwright-evidence; branch: evidence/${RUN_ID})
           ${IMAGES}"
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
         continue-on-error: true
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
