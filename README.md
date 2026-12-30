@@ -413,6 +413,7 @@ flowchart TB
 ```
 
 - **PR flow:** `develop` → PR → `main`; merge with a merge commit; `develop` fast-forwards to the merge commit. Evidence comments (test results, screenshots) are posted on issues and PRs.
+- **Deploy:** a merge to `main` that passes every gate runs a final `deploy` job — builds the SPA and runs `wrangler pages deploy` into the existing Cloudflare Pages project. Without `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` secrets it warns and skips (same pattern as the daily jobs).
 - **Daily jobs** are quota guards by construction: they run at most once/day and warn-and-skip when `SUPABASE_SECRET_KEY` is absent.
 - **Dependabot:** weekly grouped npm + Actions PRs; patches that pass CI, audit and coverage may auto-merge; minors/majors wait for a human.
 
