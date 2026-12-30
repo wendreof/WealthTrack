@@ -132,4 +132,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy apps/web/dist --project-name=wealthtrack-5i6 --branch=main
+          command: pages deploy apps/web/dist --project-name=wealthtrack --branch=main
