@@ -12,6 +12,8 @@ export const ENTRY_TYPES = [
   "reverse_split",
   "fee",
   "adjustment",
+  "application",
+  "redemption",
 ] as const
 
 export type EntryTypeForm = (typeof ENTRY_TYPES)[number]
@@ -27,6 +29,8 @@ export const ENTRY_TYPE_LABELS: Record<EntryTypeForm, string> = {
   reverse_split: "Grupamento",
   fee: "Taxa",
   adjustment: "Ajuste",
+  application: "Aplicação",
+  redemption: "Resgate",
 }
 
 const unsignedDecimal = z
@@ -74,6 +78,8 @@ export const entryFormSchema = z
     switch (values.type) {
       case "buy":
       case "sell":
+      case "application":
+      case "redemption":
         needPositive("quantity", "Informe uma quantidade maior que zero.")
         needPositive("unitPrice", "Informe um preço maior que zero.")
         break
@@ -115,9 +121,11 @@ export function toInsertPayload(values: EntryFormValues) {
   let storedNet = netAmount
   switch (values.type) {
     case "buy":
+    case "application":
       storedNet = quantity.times(unitPrice).plus(fees)
       break
     case "sell":
+    case "redemption":
       storedNet = quantity.times(unitPrice).minus(fees)
       break
     case "fee":

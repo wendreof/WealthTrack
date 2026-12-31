@@ -95,7 +95,7 @@ function detectSeparator(text: string): string {
   return best
 }
 
-function normalizeHeader(cell: string): string {
+export function normalizeHeader(cell: string): string {
   return cell
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -111,7 +111,7 @@ function findColumn(headers: string[], patterns: RegExp[]): number | null {
   return null
 }
 
-function parseDate(raw: string): string | null {
+export function parseDate(raw: string): string | null {
   const s = raw.trim()
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
   if (m) return validate(Number(m[1]), Number(m[2]), Number(m[3]))

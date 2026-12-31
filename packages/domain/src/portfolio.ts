@@ -12,6 +12,8 @@ export type EntryType =
   | "fee"
   | "adjustment"
   | "transfer"
+  | "application"
+  | "redemption"
 
 export type DecimalInput = string | Decimal
 
@@ -100,13 +102,15 @@ export function computePortfolio(
     const fees = nonNegative("fees", dec(entry.fees))
 
     switch (entry.type) {
-      case "buy": {
+      case "buy":
+      case "application": {
         const p = positionOf(entry.assetId)
         p.quantity = p.quantity.plus(quantity)
         p.totalCost = p.totalCost.plus(quantity.times(unitPrice)).plus(fees)
         break
       }
-      case "sell": {
+      case "sell":
+      case "redemption": {
         const p = positionOf(entry.assetId)
         if (quantity.gt(p.quantity)) {
           throw new Error(`cannot sell ${quantity.toString()} of ${entry.assetId}: only ${p.quantity.toString()} held`)

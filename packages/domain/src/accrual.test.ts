@@ -147,3 +147,31 @@ describe("fixed-income accrual", () => {
     expect(r.complete).toBe(true)
   })
 })
+
+test("application accrues as its own tranche; full redemption zeroes the balance", () => {
+  const r = accruedValue(
+    [
+      entry({ type: "application", quantity: "1", unitPrice: "1000", occurredOn: "2025-01-01" }),
+      entry({ type: "redemption", quantity: "1", unitPrice: "1100", occurredOn: "2026-01-01" }),
+    ],
+    { indexer: "fixed", rate: "10" },
+    { cdi: [], ipca: [] },
+    "2027-01-01",
+  )
+  expect(r.costBasis.toString()).toBe("0")
+  expect(r.value.toString()).toBe("0")
+})
+
+test("partial redemption keeps the remaining tranche accruing", () => {
+  const r = accruedValue(
+    [
+      entry({ type: "application", quantity: "2", unitPrice: "100", occurredOn: "2025-01-01" }),
+      entry({ type: "redemption", quantity: "1", unitPrice: "100", occurredOn: "2026-01-01" }),
+    ],
+    { indexer: "fixed", rate: "10" },
+    { cdi: [], ipca: [] },
+    "2027-01-01",
+  )
+  expect(r.costBasis.toString()).toBe("100")
+  expect(r.value.toString()).toBe("121")
+})

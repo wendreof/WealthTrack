@@ -1,4 +1,14 @@
 export { parseAmount } from "./amounts.ts"
+export {
+  mapB3Movement,
+  mapB3Rows,
+  parseB3Sheet,
+  type B3EntryType,
+  type B3MappedRow,
+  type B3Row,
+  type B3SheetResult,
+  type B3Skip,
+} from "./b3.ts"
 export { decodeStatement, type StatementEncoding } from "./decode.ts"
 export { parseCsv, type CsvColumnMap, type CsvResult } from "./csv.ts"
 export { parseOfx, type OfxResult } from "./ofx.ts"
