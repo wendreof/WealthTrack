@@ -4,8 +4,8 @@ Define WealthTrack as a personal app in React hosted on Cloudflare Pages, with P
 
 This document is the `intent.md` of the [AI-native SDLC playbook](https://academy.claude.com/courses/ai-native-sdlc-playbook). It says what is wanted, why, and within which limits. The application does not start at this stage.
 
-- **Problem.** Track net worth, portfolio, statements and results in one place, at zero monthly cost.
-- **Outcome.** Portfolio with average price and Dietz, imported statements, consolidated net worth, charts and an assistant that only states computed facts.
+- **Problem.** Track investments — portfolio, imported statements, results — in one place, at zero monthly cost.
+- **Outcome.** Portfolio with average price and Dietz, B3 statement import (Excel), charts and an assistant that only states computed facts.
 - **Who uses it.** One person, in the browser and the installed app, pt-BR UI and BRL.
 - **Limits.** Free services without a card, data isolated by RLS, delayed quotes when the source delays, line coverage above 80%.
 - **Open.** The decisions below close the design. Whatever a phase has not detailed yet becomes an issue, not code.
@@ -149,13 +149,15 @@ Position, average price and net worth are derived. There is no balance table tha
 
 Dark mode by default, black/gray/green, sidebar, pt-BR, BRL.
 
+**Investments-first (owner, 2026-12-31).** The focus is investments. `/contas`, `/contas/:id` and `/patrimonio` stay built but leave the nav and redirect to `/`. `/importar` is the B3 investments import surface: the Excel exports are the supported path (movimentação + negociação), the PDF extrato is a future issue. Bank CSV/OFX input stays hidden for now.
+
 - `/entrar` — Supabase Auth (email).
 - `/` — net worth, invested, balance, month/year/all-time result, chart, classes, CDI and IPCA.
 - `/carteira` and `/carteira/:id` — position, average price, market, result, weight, chart, asset entries.
 - `/operacoes` — ledger with filters.
-- `/contas` and `/contas/:id` — balances, statement, categories, simple recurrence (same description and near value across consecutive months).
-- `/patrimonio` — composition and evolution, including liabilities.
-- `/importar` — CSV and OFX.
+- `/contas` and `/contas/:id` — balances, statement, categories, simple recurrence (same description and near value across consecutive months). Hidden per investments-first.
+- `/patrimonio` — composition and evolution, including liabilities. Hidden per investments-first.
+- `/importar` — B3 statement import (Excel).
 - `/assistente` — closed questions in the MVP (portfolio, dividends, annual result, classes, largest expenses, CDI, concentration). Answer = computed facts + text only if local Ollama answers. Without a fact, the UI says the data is missing.
 - `/ajustes` — request cap, last sync, export data, install the app, notification permission and alert rules.
 

@@ -200,3 +200,33 @@ describe("validation", () => {
     expect(new Decimal("0.1").plus("0.2").toString()).toBe("0.3")
   })
 })
+
+describe("application and redemption (B3 fixed income)", () => {
+  test("application behaves like buy: cost basis includes fees", () => {
+    const r = computePortfolio([
+      entry({ type: "application", quantity: "10", unitPrice: "10", fees: "2" }),
+    ])
+    const p = r.positions.PETR4!
+    expect(p.quantity.toString()).toBe("10")
+    expect(p.totalCost.toString()).toBe("102")
+    expect(p.averagePrice.toString()).toBe("10.2")
+  })
+
+  test("redemption behaves like sell: pro-rata cost removal and realized profit", () => {
+    const r = computePortfolio([
+      entry({ type: "application", quantity: "10", unitPrice: "10", occurredOn: "2026-01-01" }),
+      entry({ type: "redemption", quantity: "4", unitPrice: "15", occurredOn: "2026-01-02" }),
+    ])
+    const p = r.positions.PETR4!
+    expect(p.quantity.toString()).toBe("6")
+    expect(p.averagePrice.toString()).toBe("10")
+    expect(p.totalCost.toString()).toBe("60")
+    expect(p.realizedProfit.toString()).toBe("20")
+  })
+
+  test("redemption of more than held throws like sell", () => {
+    expect(() =>
+      computePortfolio([entry({ type: "redemption", quantity: "1", unitPrice: "10" })]),
+    ).toThrow()
+  })
+})

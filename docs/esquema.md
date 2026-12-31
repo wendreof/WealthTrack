@@ -12,7 +12,7 @@ Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 
 - `accounts` — name, institution, currency, type (`bank`, `brokerage`, `other`). At most the last 4 digits.
 - `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity. Crypto stores `coingecko_id` (Phase 3).
-- `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment, transfer. Quantity, price, fees, date, `asset_id`, `transfer_pair_id`.
+- `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment, transfer, application (B3, ≡ buy), redemption (B3, ≡ sell). Quantity, price, fees, date, `asset_id`, `transfer_pair_id`.
 
 ## Push (phase 5, migrated)
 
@@ -27,7 +27,7 @@ Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 - `categories` — `kind` in (`income`, `expense`, `transfer`), unique `(user_id, name)`. pt-BR defaults seeded per user by RPC `ensure_default_categories()` (security invoker, called by the app on first load).
 - `other_assets` — name, `value` numeric, `kind` (`property`, `vehicle`, `other`), `updated_at`.
 - `liabilities` — name, `principal` numeric, `kind` (`loan`, `mortgage`, `card`, `other`), `updated_at`.
-- `import_batches` — `format` (`ofx`/`csv`), `file_name`, `file_hash`, row counts, `errors` jsonb (reason + row number only, never statement descriptions).
+- `import_batches` — `format` (`ofx`/`csv`/`b3_xlsx`), `file_name`, `file_hash`, row counts, `errors` jsonb (reason + row number only, never statement descriptions).
 - Integrity: trigger `bank_transactions_transfer_category` rejects any row with `transfer_pair_id` whose category is missing or not `kind = transfer` (check violation, mirrors the Phase 2 ledger rule).
 
 ## Market (phase 3, migrated)

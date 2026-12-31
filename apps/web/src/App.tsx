@@ -40,6 +40,7 @@ export function App() {
     if (!ready) return
     const path = window.location.pathname
     if (session && path === "/entrar") window.location.replace("/")
+    if (session && (path === "/contas" || path.startsWith("/contas/") || path === "/patrimonio")) window.location.replace("/")
     if (!session && path !== "/entrar") window.location.replace("/entrar")
   }, [ready, session])
 
@@ -67,6 +68,13 @@ export function App() {
   if (!ready) return <main className="p-6 text-sm">Carregando…</main>
   if (!session) return <AuthScreen />
 
+  // Hidden per investments-first: redirect runs in the effect above; render
+  // nothing meanwhile so the page never flashes.
+  const currentPath = window.location.pathname
+  if (currentPath === "/contas" || currentPath.startsWith("/contas/") || currentPath === "/patrimonio") {
+    return null
+  }
+
   const navLink = (href: string, label: string) => (
     <a
       href={href}
@@ -85,8 +93,6 @@ export function App() {
         <nav aria-label="Principal" className="flex items-center gap-4">
           {navLink("/", "Início")}
           {navLink("/carteira", "Carteira")}
-          {navLink("/contas", "Contas")}
-          {navLink("/patrimonio", "Patrimônio")}
           {navLink("/operacoes", "Operações")}
           {navLink("/assistente", "Assistente")}
           {navLink("/importar", "Importar")}

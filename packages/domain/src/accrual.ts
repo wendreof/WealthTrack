@@ -122,9 +122,13 @@ export function accruedValue(
     const position = Object.values(after.positions)[0]
     const cost = position?.totalCost ?? new Decimal(0)
     const delta = cost.minus(prevCost)
-    if (entry.type === "buy" && delta.greaterThan(0)) {
+    if ((entry.type === "buy" || entry.type === "application") && delta.greaterThan(0)) {
       tranches.push({ principal: delta, startDay: entry.occurredOn })
-    } else if (entry.type === "sell" && delta.lessThan(0) && prevCost.greaterThan(0)) {
+    } else if (
+      (entry.type === "sell" || entry.type === "redemption") &&
+      delta.lessThan(0) &&
+      prevCost.greaterThan(0)
+    ) {
       const keepRatio = new Decimal(1).minus(delta.negated().div(prevCost))
       for (const t of tranches) t.principal = t.principal.times(keepRatio)
     }

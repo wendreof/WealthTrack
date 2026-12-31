@@ -25,7 +25,7 @@ Period return with dated contributions and withdrawals. Never present this calcu
 
 Phase 3 definition (cost basis — historical prices do not exist yet, so begin/end values are the average-price engine's cost bases and unrealized appreciation is excluded by construction):
 
-- Signed flows, investor -> portfolio positive: buy = +(quantity × price + fees); sell = −(quantity × price − fees); dividend/JCP/FII income = −received; standalone fee = +amount (paid in from outside cash); adjustment = −net amount; bonus/split/transfer = 0.
+- Signed flows, investor -> portfolio positive: buy = +(quantity × price + fees); sell = −(quantity × price − fees); application ≡ buy, redemption ≡ sell (B3 fixed income); dividend/JCP/FII income = −received; standalone fee = +amount (paid in from outside cash); adjustment = −net amount; bonus/split/transfer = 0.
 - Gain = end basis − begin basis − Σ flows (identically realized + income − fees).
 - Rate = gain / (begin basis + Σ flow × (T − t)/T), T and t in whole days. Null rate when the capital base is not positive or the window is shorter than a day.
 - UI labels this an estimate on cost basis.
