@@ -53,19 +53,23 @@ export interface Allocation {
   segments: AllocationSegment[]
 }
 
+export function productLabel(asset: AllocationAsset): string {
+  return asset.ticker ?? asset.name
+}
+
+export function formatPct(rate: number): string {
+  return `${rate.toFixed(2).replace(".", ",")}%`
+}
+
 function labelOf(asset: AllocationAsset, dimension: AllocationDimension): string {
   switch (dimension) {
     case "produto":
-      return asset.ticker ?? asset.name
+      return productLabel(asset)
     case "classe":
       return ASSET_CLASS_LABELS[asset.asset_class as keyof typeof ASSET_CLASS_LABELS] ?? asset.asset_class
     case "instituicao":
       return asset.institution ?? "Sem instituição"
   }
-}
-
-function formatPct(rate: number): string {
-  return `${rate.toFixed(2).replace(".", ",")}%`
 }
 
 /** Groups rows by dimension, sorted by value desc; top `TOP` segments plus aggregated "Outras". */
