@@ -8,6 +8,7 @@ import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
 import { ensureSeries } from "@/lib/bcb-series"
 import { genericError, loadCarteiraData, type CarteiraData } from "@/lib/carteira-data"
 import { buildHero, sumIncome90d } from "@/lib/hero-copy"
+import { buildHighlights } from "@/lib/highlight-cards"
 import { computeComposition, linkedAccountIds, type Composition } from "@/lib/patrimonio"
 import { loadPatrimonioExtra, type PatrimonioExtra } from "@/lib/patrimonio-data"
 import { computeDashboard, toDomainInput, type DashboardData } from "@/lib/portfolio-view"
@@ -215,6 +216,15 @@ export function DashboardPage({ userId }: { userId: string }) {
       : hero.monthTone === "negative"
         ? "text-destructive"
         : ""
+  const highlights = data.hasEntries
+    ? buildHighlights(
+        data.byClass.map((c) => ({
+          label: ASSET_CLASS_LABELS[c.label as keyof typeof ASSET_CLASS_LABELS] ?? c.label,
+          value: c.value,
+        })),
+        hidden,
+      )
+    : []
   const patrimonyHint = [
     hasExtra
       ? "Investimentos + saldos + outros bens − dívidas."
@@ -271,6 +281,31 @@ export function DashboardPage({ userId }: { userId: string }) {
         ) : null}
         <p className="hint mt-2">Atualizado em {hero.asOf}</p>
       </section>
+
+      {highlights.length > 0 ? (
+        <section aria-label="Destaques de alocação" className="flex flex-wrap gap-3">
+          {highlights.map((h) => (
+            <Card key={h.label} className="min-w-44 grow basis-44">
+              <CardHeader className="pb-1">
+                <CardTitle className="text-sm font-medium text-muted-foreground">{h.label}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tabular-nums">{h.pct}</p>
+                <p className="hint mt-1">{h.value}</p>
+                <div
+                  aria-hidden="true"
+                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${h.share}%` }}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
