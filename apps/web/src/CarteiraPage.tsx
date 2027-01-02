@@ -24,6 +24,7 @@ import {
   buildAllocation,
   type AllocationDimension,
 } from "@/lib/allocation"
+import { buildClassGroups } from "@/lib/class-groups"
 import {
   computeCarteira,
   type CarteiraRow,
@@ -199,10 +200,12 @@ export function CarteiraPage({ userId }: { userId: string }) {
   }
 
   const rows = data ? computeCarteira(data.assets, data.entries, data.quotes, data.accrual) : []
-  const allocation = buildAllocation(
-    rows.map((r) => ({ asset: r.asset, basis: Number(r.marketValue ?? r.totalCost) })),
-    allocDim,
-  )
+  const allocationInputs = rows.map((r) => ({
+    asset: r.asset,
+    basis: Number(r.marketValue ?? r.totalCost),
+  }))
+  const allocation = buildAllocation(allocationInputs, allocDim)
+  const classGroups = buildClassGroups(allocationInputs)
 
   const moveAllocFocus = (next: number) => {
     setAllocDim(ALLOCATION_DIMENSIONS[next]!)
@@ -316,6 +319,44 @@ export function CarteiraPage({ userId }: { userId: string }) {
             </div>
           </CardContent>
         </Card>
+      ) : null}
+
+      {classGroups.length > 0 ? (
+        <section aria-labelledby="por-classe-title" className="accordion rounded-lg border bg-card p-4">
+          <h2 id="por-classe-title" className="text-base font-semibold">
+            Por classe
+          </h2>
+          <ul className="mt-2">
+            {classGroups.map((g) => (
+              <li key={g.label}>
+                <details className="border-b border-border/60">
+                  <summary className="py-2 text-sm">
+                    <span className="inline-flex items-center gap-2">
+                      {g.label}
+                      <span className="rounded-full border border-border px-1.5 text-xs text-muted-foreground">
+                        {g.count}
+                      </span>
+                    </span>
+                    <span className="ml-auto inline-flex items-center gap-3 whitespace-nowrap tabular-nums">
+                      <span>{g.pct}</span>
+                      <span>{formatBRL(g.value.toFixed(2))}</span>
+                    </span>
+                  </summary>
+                  <ul className="ml-5 grid gap-1 pb-2 text-sm">
+                    {g.holdings.map((h) => (
+                      <li key={h.label} className="flex justify-between gap-3">
+                        <span>{h.label}</span>
+                        <span className="whitespace-nowrap tabular-nums">
+                          {h.pct} — {formatBRL(h.value.toFixed(2))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <CarteiraTable rows={rows} />
