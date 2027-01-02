@@ -30,7 +30,7 @@ export async function loadCarteiraData(): Promise<CarteiraData | null> {
   const [assetsRes, entriesRes, accountsRes] = await Promise.all([
     supabase
       .from("assets")
-      .select("id,ticker,name,asset_class,currency,price_mode,manual_price,coingecko_id,indexer,rate,maturity")
+      .select("id,ticker,name,asset_class,institution,currency,price_mode,manual_price,coingecko_id,indexer,rate,maturity")
       .order("ticker"),
     supabase
       .from("ledger_entries")

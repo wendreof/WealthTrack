@@ -5,6 +5,7 @@ import Decimal from "decimal.js"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { NotificationControl } from "@/components/NotificationControl"
 import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
+import { CHART_COLORS } from "@/lib/allocation"
 import { ensureSeries } from "@/lib/bcb-series"
 import { genericError, loadCarteiraData, type CarteiraData } from "@/lib/carteira-data"
 import { buildHero, sumIncome90d } from "@/lib/hero-copy"
@@ -12,8 +13,6 @@ import { buildHighlights } from "@/lib/highlight-cards"
 import { computeComposition, linkedAccountIds, type Composition } from "@/lib/patrimonio"
 import { loadPatrimonioExtra, type PatrimonioExtra } from "@/lib/patrimonio-data"
 import { computeDashboard, toDomainInput, type DashboardData } from "@/lib/portfolio-view"
-
-const CHART_COLORS = ["#22c55e", "#16a34a", "#15803d", "#4ade80", "#86efac", "#14532d", "#a3e635"]
 
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

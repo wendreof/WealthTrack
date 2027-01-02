@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -16,6 +17,13 @@ import {
   toAccountPayload,
   toAssetPayload,
 } from "@/lib/asset-schema"
+import {
+  ALLOCATION_DIMENSIONS,
+  ALLOCATION_DIMENSION_LABELS,
+  CHART_COLORS,
+  buildAllocation,
+  type AllocationDimension,
+} from "@/lib/allocation"
 import {
   computeCarteira,
   type CarteiraRow,
@@ -91,6 +99,8 @@ export function CarteiraPage({ userId }: { userId: string }) {
   const [data, setData] = useState<CarteiraData | null>(null)
   const [message, setMessage] = useState("")
   const [assetClass, setAssetClass] = useState<(typeof ASSET_CLASSES)[number]>("stock_br")
+  const [allocDim, setAllocDim] = useState<AllocationDimension>("produto")
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [savingAsset, setSavingAsset] = useState(false)
   const [savingAccount, setSavingAccount] = useState(false)
 
@@ -117,6 +127,7 @@ export function CarteiraPage({ userId }: { userId: string }) {
       name: String(raw.name ?? ""),
       assetClass: String(raw.assetClass ?? "other"),
       currency: String(raw.currency ?? "BRL"),
+      institution: raw.institution ? String(raw.institution) : undefined,
       priceMode: String(raw.priceMode ?? "manual"),
       manualPrice: String(raw.manualPrice ?? ""),
       coingeckoId: String(raw.coingeckoId ?? ""),
@@ -188,10 +199,124 @@ export function CarteiraPage({ userId }: { userId: string }) {
   }
 
   const rows = data ? computeCarteira(data.assets, data.entries, data.quotes, data.accrual) : []
+  const allocation = buildAllocation(
+    rows.map((r) => ({ asset: r.asset, basis: Number(r.marketValue ?? r.totalCost) })),
+    allocDim,
+  )
+
+  const moveAllocFocus = (next: number) => {
+    setAllocDim(ALLOCATION_DIMENSIONS[next]!)
+    tabRefs.current[next]?.focus()
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4">
       <h1 className="text-2xl font-semibold">Carteira</h1>
+
+      {rows.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle id="alocacao-title">Alocação</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div
+              role="tablist"
+              aria-label="Dimensão da alocação"
+              className="flex overflow-x-auto"
+            >
+              {ALLOCATION_DIMENSIONS.map((d, i) => (
+                <button
+                  key={d}
+                  type="button"
+                  role="tab"
+                  id={`alocacao-tab-${d}`}
+                  aria-selected={d === allocDim}
+                  tabIndex={d === allocDim ? 0 : -1}
+                  className="flex-none"
+                  onClick={() => setAllocDim(d)}
+                  onKeyDown={(e) => {
+                    let next: number | null = null
+                    if (e.key === "ArrowRight") next = (i + 1) % ALLOCATION_DIMENSIONS.length
+                    else if (e.key === "ArrowLeft")
+                      next = (i - 1 + ALLOCATION_DIMENSIONS.length) % ALLOCATION_DIMENSIONS.length
+                    else if (e.key === "Home") next = 0
+                    else if (e.key === "End") next = ALLOCATION_DIMENSIONS.length - 1
+                    if (next === null) return
+                    e.preventDefault()
+                    moveAllocFocus(next)
+                  }}
+                  ref={(el) => {
+                    tabRefs.current[i] = el
+                  }}
+                >
+                  {ALLOCATION_DIMENSION_LABELS[d]}
+                </button>
+              ))}
+            </div>
+            <div
+              role="tabpanel"
+              aria-labelledby={`alocacao-tab-${allocDim}`}
+              tabIndex={0}
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="relative h-56 w-full shrink-0 sm:w-56">
+                  <div
+                    role="img"
+                    aria-label={`Alocação da carteira por ${ALLOCATION_DIMENSION_LABELS[allocDim].toLowerCase()}`}
+                    className="h-full w-full"
+                  >
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={allocation.segments}
+                          dataKey="value"
+                          nameKey="label"
+                          innerRadius="55%"
+                          outerRadius="85%"
+                          paddingAngle={2}
+                        >
+                          {allocation.segments.map((entry, i) => (
+                            <Cell
+                              key={entry.label}
+                              fill={CHART_COLORS[i % CHART_COLORS.length]}
+                            />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums"
+                  >
+                    {formatBRL(allocation.total.toFixed(2))}
+                  </span>
+                </div>
+                <ul className="grid flex-1 gap-1 text-sm">
+                  {allocation.segments.map((s, i) => (
+                    <li
+                      key={s.label}
+                      className="flex items-center justify-between gap-3 border-b border-border/60 pb-1"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-3 w-3 rounded-sm"
+                          style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
+                        />
+                        {s.label}
+                      </span>
+                      <span className="whitespace-nowrap tabular-nums">
+                        {s.pct} — {formatBRL(s.value.toFixed(2))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <CarteiraTable rows={rows} />
       <p className="text-sm text-muted-foreground">
@@ -272,6 +397,11 @@ export function CarteiraPage({ userId }: { userId: string }) {
             <div className="field">
               <Label htmlFor="currency">Moeda</Label>
               <Input id="currency" name="currency" type="text" defaultValue="BRL" maxLength={3} enterKeyHint="done" />
+            </div>
+            <div className="field">
+              <Label htmlFor="assetInstitution">Instituição</Label>
+              <Input id="assetInstitution" name="institution" type="text" enterKeyHint="next" placeholder="Ex.: Corretora X" />
+              <span className="hint">Corretora ou banco onde o ativo está. Alimenta a aba Instituição.</span>
             </div>
 
             {assetClass === "fixed_income" ? (

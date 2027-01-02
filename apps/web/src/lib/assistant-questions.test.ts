@@ -34,6 +34,7 @@ function position(overrides: Partial<CarteiraRow> = {}): CarteiraRow {
       ticker: "PETR4",
       name: "Petrobras",
       asset_class: "stock_br",
+      institution: null,
       currency: "BRL",
       price_mode: "market",
       manual_price: null,

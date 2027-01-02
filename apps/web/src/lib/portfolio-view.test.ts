@@ -12,6 +12,7 @@ function asset(overrides: Partial<AssetRow>): AssetRow {
     ticker: "PETR4",
     name: "Petrobras",
     asset_class: "stock_br",
+    institution: null,
     currency: "BRL",
     price_mode: "manual",
     manual_price: "40.00",

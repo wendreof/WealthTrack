@@ -15,6 +15,7 @@ export interface AssetRow {
   ticker: string | null
   name: string
   asset_class: string
+  institution: string | null
   currency: string
   price_mode: string
   manual_price: string | null

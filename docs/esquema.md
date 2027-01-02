@@ -11,7 +11,7 @@ Preferences: `locale` pt-BR, `currency` BRL. One row per user.
 ## Investments (phase 2, migrated)
 
 - `accounts` — name, institution, currency, type (`bank`, `brokerage`, `other`). At most the last 4 digits.
-- `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity. Crypto stores `coingecko_id` (Phase 3).
+- `assets` — ticker, name, class (`stock_br`, `bdr`, `etf`, `fii`, `fixed_income`, `crypto`, `other`), institution (nullable, e.g. broker), currency, price mode (`market`, `manual`, `calculated`). Fixed income stores indexer, rate and maturity. Crypto stores `coingecko_id` (Phase 3).
 - `ledger_entries` — buy, sell, dividend, JCP, FII income, bonus, split, reverse split, fee, adjustment, transfer, application (B3, ≡ buy), redemption (B3, ≡ sell). Quantity, price, fees, date, `asset_id`, `transfer_pair_id`.
 
 ## Push (phase 5, migrated)

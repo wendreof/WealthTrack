@@ -77,6 +77,8 @@ export function planB3Import(
 export interface B3AssetCandidate {
   ticker: string | null
   name: string
+  /** First non-null institution across the asset's rows (statement "instituicao" column). */
+  institution: string | null
 }
 
 /**
@@ -88,18 +90,24 @@ export function assetCandidates(
   rows: B3MappedRow[],
   existing: Map<string, string>,
 ): B3AssetCandidate[] {
-  const seen = new Set<string>()
+  const indexOf = new Map<string, number>()
   const out: B3AssetCandidate[] = []
   for (const { row } of rows) {
     const ticker = row.ticker
     const key = ticker ?? `__name__${row.product}`
     if (ticker !== null && existing.has(ticker)) continue
-    if (seen.has(key)) continue
-    seen.add(key)
+    const seen = indexOf.get(key)
+    if (seen !== undefined) {
+      if (out[seen]!.institution === null && row.institution !== null) {
+        out[seen] = { ...out[seen]!, institution: row.institution }
+      }
+      continue
+    }
     const name = ticker !== null && row.product.includes(" - ")
       ? row.product.split(" - ").slice(1).join(" - ").trim()
       : row.product
-    out.push({ ticker, name })
+    indexOf.set(key, out.length)
+    out.push({ ticker, name, institution: row.institution })
   }
   return out
 }
