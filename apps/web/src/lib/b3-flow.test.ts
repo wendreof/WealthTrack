@@ -103,7 +103,32 @@ describe("assetCandidates", () => {
     ]
     const candidates = assetCandidates(rows, new Map())
     expect(candidates).toHaveLength(2)
-    expect(candidates[0]).toEqual({ ticker: "XPML11", name: "XP MALLS FII" })
-    expect(candidates[1]).toEqual({ ticker: null, name: "CDB SEM SEPARADOR" })
+    expect(candidates[0]).toEqual({
+      ticker: "XPML11",
+      name: "XP MALLS FII",
+      institution: "NU INVESTIMENTOS S.A. - CTVM",
+    })
+    expect(candidates[1]).toEqual({
+      ticker: null,
+      name: "CDB SEM SEPARADOR",
+      institution: "NU INVESTIMENTOS S.A. - CTVM",
+    })
+  })
+
+  test("keeps the first non-null institution and backfills a later one", () => {
+    const rows = [
+      mapped({ movement: "Compra", type: "buy", institution: null }),
+      mapped({ movement: "Compra", type: "buy", institution: "CLEAR S.A." }),
+      mapped({
+        movement: "Compra",
+        type: "buy",
+        ticker: "PETR4",
+        product: "PETR4 - PETROBRAS PN",
+        institution: "OUTRA CORRETORA",
+      }),
+    ]
+    const candidates = assetCandidates(rows, new Map())
+    expect(candidates[0]!.institution).toBe("CLEAR S.A.")
+    expect(candidates[1]!.institution).toBe("OUTRA CORRETORA")
   })
 })

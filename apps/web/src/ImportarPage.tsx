@@ -405,6 +405,7 @@ export function ImportarPage({ userId }: { userId: string }) {
                 ticker: a.ticker,
                 name: a.name,
                 asset_class: "other",
+                institution: a.institution,
               })),
             )
             .select("id,ticker,name")
