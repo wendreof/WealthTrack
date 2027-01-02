@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react"
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts"
 import { accumulateRateFactor, modifiedDietz, type IndexPoint } from "@wealthtrack/domain"
-import type Decimal from "decimal.js"
+import Decimal from "decimal.js"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { NotificationControl } from "@/components/NotificationControl"
 import { ASSET_CLASS_LABELS, formatBRL } from "@/lib/asset-schema"
 import { ensureSeries } from "@/lib/bcb-series"
 import { genericError, loadCarteiraData, type CarteiraData } from "@/lib/carteira-data"
+import { buildHero, sumIncome90d } from "@/lib/hero-copy"
 import { computeComposition, linkedAccountIds, type Composition } from "@/lib/patrimonio"
 import { loadPatrimonioExtra, type PatrimonioExtra } from "@/lib/patrimonio-data"
 import { computeDashboard, toDomainInput, type DashboardData } from "@/lib/portfolio-view"
@@ -94,6 +95,22 @@ export function DashboardPage({ userId }: { userId: string }) {
   const [message, setMessage] = useState("")
   const [perf, setPerf] = useState<PerfRow[] | null>(null)
   const [perfError, setPerfError] = useState(false)
+  const [dividends90d, setDividends90d] = useState(() => new Decimal(0))
+  const [hidden, setHidden] = useState(
+    () => typeof localStorage !== "undefined" && localStorage.getItem("wt-hide-balances") === "1",
+  )
+
+  const toggleHidden = () => {
+    setHidden((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem("wt-hide-balances", next ? "1" : "0")
+      } catch {
+        // Storage unavailable (private mode): toggle still works for this session.
+      }
+      return next
+    })
+  }
 
   useEffect(() => {
     void (async () => {
@@ -104,6 +121,7 @@ export function DashboardPage({ userId }: { userId: string }) {
       }
       setExtra(extraData)
       setLinked(linkedAccountIds(loaded.entries))
+      setDividends90d(sumIncome90d(loaded.entries, new Date()))
       setData(
         computeDashboard(loaded.assets, loaded.entries, new Date(), loaded.quotes, loaded.accrual),
       )
@@ -184,6 +202,19 @@ export function DashboardPage({ userId }: { userId: string }) {
   }
 
   const totalClass = data.byClass.reduce((sum, c) => sum + c.value, 0)
+  const hero = buildHero({
+    patrimony: netWorth,
+    monthNet: data.month.net,
+    dividends90d,
+    asOf: isoToday(),
+    hidden,
+  })
+  const monthToneClass =
+    hero.monthTone === "positive"
+      ? "text-primary"
+      : hero.monthTone === "negative"
+        ? "text-destructive"
+        : ""
   const patrimonyHint = [
     hasExtra
       ? "Investimentos + saldos + outros bens − dívidas."
@@ -202,6 +233,44 @@ export function DashboardPage({ userId }: { userId: string }) {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
       <h1 className="text-2xl font-semibold">Painel</h1>
+
+      <section
+        aria-label="Resumo do patrimônio"
+        className="rounded-lg border bg-card p-4 sm:p-5"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm text-muted-foreground">Seu patrimônio</p>
+            <p className="mt-1 text-3xl font-semibold tabular-nums">{hero.patrimony}</p>
+          </div>
+          <button
+            type="button"
+            aria-pressed={hidden}
+            onClick={toggleHidden}
+            className="shrink-0 rounded-md px-2 py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            {hidden ? "Mostrar valores" : "Ocultar valores"}
+          </button>
+        </div>
+        {data.hasEntries ? (
+          <p className="mt-3 text-sm leading-6">
+            Resultado no mês:{" "}
+            <span className={monthToneClass}>
+              {hero.monthVerb}
+              {hero.monthTone === "neutral" ? " em" : ""} {hero.monthValue}
+              {hero.monthPct ? ` (${hero.monthPct})` : ""}
+            </span>
+            .
+          </p>
+        ) : null}
+        {hero.proventosVisible ? (
+          <p className="mt-1 text-sm leading-6">
+            Você recebeu <span className="text-primary">{hero.proventos}</span> em proventos nos
+            últimos 90 dias.
+          </p>
+        ) : null}
+        <p className="hint mt-2">Atualizado em {hero.asOf}</p>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard

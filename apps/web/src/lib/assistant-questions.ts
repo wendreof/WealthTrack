@@ -53,7 +53,7 @@ export interface Answer {
   text: string
 }
 
-const INCOME_TYPES: ReadonlySet<string> = new Set(["dividend", "jcp", "fii_income"])
+export const INCOME_TYPES: ReadonlySet<string> = new Set(["dividend", "jcp", "fii_income"])
 
 export function sumIncomeInYear(entries: readonly EntryRow[], year: string): string | null {
   let sum = new Decimal(0)
